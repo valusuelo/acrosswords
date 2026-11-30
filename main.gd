@@ -1897,6 +1897,17 @@ func _load_preview_choices() -> void:
     preview_choice_index = 0
     # Se a lista mudar ao inverter o sentido, a resposta digitada NÃO muda.
     if preview_choices.is_empty():
+        # Sem nenhuma palavra candidata nessa letra+direcao: em vez de mostrar
+        # a mensagem de "sem palavras nesse sentido" e esperar um segundo
+        # toque, pula direto para a proxima palavra ja resolvida nessa mesma
+        # linha (mesma logica do segundo toque em _apply_direction), se
+        # houver uma. So mostra a mensagem quando realmente nao ha nada
+        # adiante.
+        var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, preview_dir)
+        if next_cell != Vector2i(-9999, -9999):
+            last_navigation_arrow = preview_dir
+            _click_tile(next_cell, preview_dir)
+            return
         var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
         if preview_anchor >= 0 and preview_anchor < anchor_cells.size():
             var selected_cell: Vector2i = anchor_cells[preview_anchor]
@@ -1905,6 +1916,40 @@ func _load_preview_choices() -> void:
         _message("Nenhuma candidata conhecida nesse sentido. O rascunho continua editável.")
         return
     _show_preview_choice()
+
+func _find_next_solved_cell_in_line(parent_index: int, anchor_index: int, direction: Vector2i) -> Vector2i:
+    # Varre toda a linha reta a partir da casa ancora, na direcao dada,
+    # procurando a casa mais proxima que pertence a uma palavra ja
+    # resolvida — mesmo que existam casas vazias no meio (sem exigir estar
+    # encostada). So considera casas exatamente alinhadas (sem desvio
+    # lateral), para nao pular para uma palavra fora dessa linha exata.
+    # Retorna Vector2i(-9999, -9999) quando nao ha nada adiante.
+    var none_found: Vector2i = Vector2i(-9999, -9999)
+    if parent_index < 0 or parent_index >= words.size() or direction == Vector2i.ZERO:
+        return none_found
+    var anchor_cells: Array[Vector2i] = _cells(words[parent_index])
+    if anchor_index < 0 or anchor_index >= anchor_cells.size():
+        return none_found
+    var origin: Vector2i = anchor_cells[anchor_index]
+    var next_cell: Vector2i = none_found
+    var next_forward: int = -1
+    for word in words:
+        if word.get("state", "") != "solved":
+            continue
+        for cell in _cells(word):
+            if cell == origin or not _inside_level(cell):
+                continue
+            var offset: Vector2i = cell - origin
+            var forward: int = offset.x * direction.x + offset.y * direction.y
+            if forward <= 0:
+                continue
+            var lateral: int = absi(offset.x * direction.y - offset.y * direction.x)
+            if lateral != 0:
+                continue
+            if next_forward == -1 or forward < next_forward:
+                next_forward = forward
+                next_cell = cell
+    return next_cell
 
 func _show_preview_choice() -> void:
     if preview_choices.is_empty():
@@ -3720,30 +3765,10 @@ func _apply_direction(direction: Vector2i) -> void:
         # nao pula para uma palavra fora dessa linha exata. Sem nenhuma
         # palavra adiante, nao ha o que fazer (as candidatas ja estao
         # mostradas).
-        var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
-        if preview_anchor >= 0 and preview_anchor < anchor_cells.size():
-            var origin: Vector2i = anchor_cells[preview_anchor]
-            var next_cell: Vector2i = Vector2i(-9999, -9999)
-            var next_forward: int = -1
-            for word in words:
-                if word.get("state", "") != "solved":
-                    continue
-                for cell in _cells(word):
-                    if cell == origin or not _inside_level(cell):
-                        continue
-                    var offset: Vector2i = cell - origin
-                    var forward: int = offset.x * direction.x + offset.y * direction.y
-                    if forward <= 0:
-                        continue
-                    var lateral: int = absi(offset.x * direction.y - offset.y * direction.x)
-                    if lateral != 0:
-                        continue
-                    if next_forward == -1 or forward < next_forward:
-                        next_forward = forward
-                        next_cell = cell
-            if next_forward != -1:
-                last_navigation_arrow = direction
-                _click_tile(next_cell, direction)
+        var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, direction)
+        if next_cell != Vector2i(-9999, -9999):
+            last_navigation_arrow = direction
+            _click_tile(next_cell, direction)
         return
     # Descarta animacoes antigas antes de iniciar outra mudanca. O
     # _refresh_board vai capturar as cores que estao realmente na tela
