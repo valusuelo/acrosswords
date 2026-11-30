@@ -3424,33 +3424,24 @@ func _navigate_to_solved_cell(direction: Vector2i) -> bool:
     if preview_anchor < 0 or preview_anchor >= current_cells.size():
         return false
     var origin: Vector2i = current_cells[preview_anchor]
-    var best_cell: Vector2i = origin
-    var best_score: float = INF
-    # Antes a navegacao por setas ficava restrita as letras da palavra atual,
-    # entao chegar ao fim dela travava o teclado. Agora percorre as letras
-    # de QUALQUER palavra resolvida nessa direcao, permitindo "andar" para
-    # uma palavra vizinha que a atual cruza, do mesmo jeito que o toque/
-    # arrasto ja permitem.
+    var target: Vector2i = origin + direction
+    if not _inside_level(target):
+        return false
+    # So anda para a casa IMEDIATAMENTE adjacente nessa direcao (um passo),
+    # e somente se ela pertencer a uma palavra ja resolvida — do mesmo jeito
+    # que tocar numa letra vizinha ja resolvida. Antes a busca varria
+    # QUALQUER palavra resolvida do tabuleiro nessa direcao e saltava para a
+    # de "melhor pontuacao", mesmo que estivesse longe e sem relacao com a
+    # letra atual — bastava existir alguma palavra na mesma orientacao em
+    # qualquer lugar do tabuleiro para a seta teleportar pra ela.
     for word in words:
         if word.get("state", "") != "solved":
             continue
-        for cell in _cells(word):
-            if cell == origin or not _inside_level(cell):
-                continue
-            var offset: Vector2i = cell - origin
-            var forward: int = offset.x * direction.x + offset.y * direction.y
-            if forward <= 0:
-                continue
-            var lateral: int = absi(offset.x * direction.y - offset.y * direction.x)
-            var score: float = float(forward) + float(lateral) * 2.0
-            if score < best_score:
-                best_score = score
-                best_cell = cell
-    if best_score == INF:
-        return false
-    last_navigation_arrow = direction
-    _click_tile(best_cell, direction)
-    return true
+        if _cells(word).has(target):
+            last_navigation_arrow = direction
+            _click_tile(target, direction)
+            return true
+    return false
 
 func _input(event: InputEvent) -> void:
     if game_over or (is_instance_valid(menu_overlay) and menu_overlay.visible) or (is_instance_valid(pause_overlay) and pause_overlay.visible):
