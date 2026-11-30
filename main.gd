@@ -1879,7 +1879,7 @@ func _set_preview_direction(side: int) -> void:
     var original: Vector2i = words[preview_parent]["dir"]
     _apply_direction(Vector2i(0, side) if original.x != 0 else Vector2i(side, 0))
 
-func _load_preview_choices() -> void:
+func _load_preview_choices(allow_auto_skip: bool = false) -> void:
     preview.clear()
     preview_choices = _possible_children(preview_parent, preview_anchor, preview_dir)
     # Uma resposta estavel por letra e direcao, sem trocar a cada visita.
@@ -1897,17 +1897,22 @@ func _load_preview_choices() -> void:
     preview_choice_index = 0
     # Se a lista mudar ao inverter o sentido, a resposta digitada NÃO muda.
     if preview_choices.is_empty():
-        # Sem nenhuma palavra candidata nessa letra+direcao: em vez de mostrar
-        # a mensagem de "sem palavras nesse sentido" e esperar um segundo
-        # toque, pula direto para a proxima palavra ja resolvida nessa mesma
-        # linha (mesma logica do segundo toque em _apply_direction), se
-        # houver uma. So mostra a mensagem quando realmente nao ha nada
-        # adiante.
-        var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, preview_dir)
-        if next_cell != Vector2i(-9999, -9999):
-            last_navigation_arrow = preview_dir
-            _click_tile(next_cell, preview_dir)
-            return
+        # Sem nenhuma palavra candidata nessa letra+direcao: so pula direto
+        # para a proxima palavra ja resolvida nessa mesma linha quando
+        # "allow_auto_skip" for true — ou seja, quando o jogador acabou de
+        # tocar DELIBERADAMENTE nessa direcao (vindo de _apply_direction).
+        # Ao simplesmente navegar de letra em letra (_select_anchor, setas
+        # andando na palavra atual, clique direto numa letra), a direcao e
+        # escolhida automaticamente (lembrada ou padrao) e NAO deve saltar
+        # pra outra palavra sozinha — isso parecia um bug ("a palavra salta
+        # pra outra do nada"). Nesses casos so escondemos os blocos de
+        # direcao e mostramos a mensagem de "sem candidata", sem pular.
+        if allow_auto_skip:
+            var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, preview_dir)
+            if next_cell != Vector2i(-9999, -9999):
+                last_navigation_arrow = preview_dir
+                _click_tile(next_cell, preview_dir)
+                return
         var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
         if preview_anchor >= 0 and preview_anchor < anchor_cells.size():
             var selected_cell: Vector2i = anchor_cells[preview_anchor]
@@ -3790,7 +3795,9 @@ func _apply_direction(direction: Vector2i) -> void:
     preferred_branch_direction = direction
     var key: String = _draft_key(preview_parent, preview_anchor)
     drafts[key] = {"text": entry.text.to_upper(), "dir": direction}
-    _load_preview_choices()
+    # Toque explicito numa direcao ainda nao selecionada: se nao houver
+    # candidata, pode pular direto para a proxima palavra nessa linha.
+    _load_preview_choices(true)
 
 func _focus_cell(cell: Vector2i) -> void:
     camera_pan_offset = Vector2.ZERO
