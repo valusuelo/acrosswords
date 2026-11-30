@@ -3715,11 +3715,35 @@ func _apply_direction(direction: Vector2i) -> void:
         return
     if direction == preview_dir:
         # Essa direcao ja estava selecionada: um segundo toque no mesmo
-        # lado avanca para a proxima palavra ja resolvida ali (a casa
-        # imediatamente adjacente nessa direcao), se houver uma — o mesmo
-        # criterio da navegacao por setas do teclado. Sem palavra
-        # adjacente, nao ha o que fazer (as candidatas ja estao mostradas).
-        _navigate_to_solved_cell(direction)
+        # lado avanca para a proxima palavra ja resolvida nessa linha, mesmo
+        # que nao esteja encostada (pode haver casas vazias no meio) — so
+        # nao pula para uma palavra fora dessa linha exata. Sem nenhuma
+        # palavra adiante, nao ha o que fazer (as candidatas ja estao
+        # mostradas).
+        var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
+        if preview_anchor >= 0 and preview_anchor < anchor_cells.size():
+            var origin: Vector2i = anchor_cells[preview_anchor]
+            var next_cell: Vector2i = Vector2i(-9999, -9999)
+            var next_forward: int = -1
+            for word in words:
+                if word.get("state", "") != "solved":
+                    continue
+                for cell in _cells(word):
+                    if cell == origin or not _inside_level(cell):
+                        continue
+                    var offset: Vector2i = cell - origin
+                    var forward: int = offset.x * direction.x + offset.y * direction.y
+                    if forward <= 0:
+                        continue
+                    var lateral: int = absi(offset.x * direction.y - offset.y * direction.x)
+                    if lateral != 0:
+                        continue
+                    if next_forward == -1 or forward < next_forward:
+                        next_forward = forward
+                        next_cell = cell
+            if next_forward != -1:
+                last_navigation_arrow = direction
+                _click_tile(next_cell, direction)
         return
     # Descarta animacoes antigas antes de iniciar outra mudanca. O
     # _refresh_board vai capturar as cores que estao realmente na tela
