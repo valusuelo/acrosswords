@@ -3714,6 +3714,12 @@ func _apply_direction(direction: Vector2i) -> void:
         _apply_direction(direction)
         return
     if direction == preview_dir:
+        # Essa direcao ja estava selecionada: um segundo toque no mesmo
+        # lado avanca para a proxima palavra ja resolvida ali (a casa
+        # imediatamente adjacente nessa direcao), se houver uma — o mesmo
+        # criterio da navegacao por setas do teclado. Sem palavra
+        # adjacente, nao ha o que fazer (as candidatas ja estao mostradas).
+        _navigate_to_solved_cell(direction)
         return
     # Descarta animacoes antigas antes de iniciar outra mudanca. O
     # _refresh_board vai capturar as cores que estao realmente na tela
