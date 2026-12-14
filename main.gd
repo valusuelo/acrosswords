@@ -124,6 +124,7 @@ var level_route: Array[Vector2i] = []
 var fixed_branch_answers: Dictionary = {}
 var current_category: String = "GERAL"
 var daily_seed: String = ""
+var resume_saved_at: float = 0.0
 var daily_day: int = -1 # dia local do desafio em jogo (hoje ou um Diario anterior)
 var level_intro_remaining: float = 0.0
 var level_intro_start_size: float = 18.0
@@ -536,8 +537,14 @@ func _update_menu_card() -> void:
 				body = T("menu_daily_done") % [int(last.get("stage", 1)), CAMPAIGN_LEVELS, int(last.get("score", 0)), _format_clock(StatsStore.seconds_to_next_day())]
 				button_text = T("menu_see_result")
 			else:
-				body = T("menu_daily_body")
-				button_text = T("menu_play")
+				var saved: Dictionary = stats.resume_snapshot(lang, StatsStore.local_day())
+				if saved.is_empty():
+					body = T("menu_daily_body")
+					button_text = T("menu_play")
+				else:
+					var shown_points: int = maxi(0, int(saved.get("points", 0)) - int(saved.get("penalty", 0)))
+					body = T("menu_daily_progress") % [int(saved.get("level", 1)), CAMPAIGN_LEVELS, _format_int(shown_points)]
+					button_text = T("menu_continue")
 		"infinite":
 			title = T("menu_infinite_title")
 			body = T("menu_infinite_body") % stats.infinite(lang)["best_score"]
@@ -766,20 +773,30 @@ func _start_daily(practice_run: bool, day: int = -1) -> void:
 		_reset_run()
 		daily_day = StatsStore.local_day() if day < 0 else day
 		daily_seed = "%s-%d" % [lang, daily_day] if not practice_run else "%s-p%d" % [lang, randi()]
-		rng.seed = hash(daily_seed + "-start")
-		_place_start_word()
-		zones.append({"center": Vector2i.ZERO, "radius": float(STAGE_RADII[0])})
-		_begin_stage()
-		energy = _energy_capacity()
+		var snapshot: Dictionary = {} if practice_run else stats.resume_snapshot(lang, daily_day)
+		if not snapshot.is_empty():
+			_restore_snapshot(snapshot)
+		else:
+			rng.seed = hash(daily_seed + "-start")
+			_place_start_word()
+			zones.append({"center": Vector2i.ZERO, "radius": float(STAGE_RADII[0])})
+			_begin_stage()
+			energy = _energy_capacity()
 		_enter_game_ui()
-		camera_target = _camera_for_cell(Vector2i.ZERO)
+		var focus_word: int = last_solved_word
+		camera_target = _camera_for_cell(_word_center(focus_word))
+		emerge_origin = _word_center(focus_word)
 		level_intro_start_size = camera.size
 		camera_size_override = level_intro_start_size
 		level_intro_remaining = LEVEL_INTRO_SECONDS
-		_select_anchor(0, _best_restart_anchor(0))
-		_message(T("msg_daily_start") % String(words[0]["answer"]))
+		_select_anchor(focus_word, _best_restart_anchor(focus_word))
+		if snapshot.is_empty():
+			_message(T("msg_daily_start") % String(words[0]["answer"]))
+		else:
+			_message(T("msg_resumed") % [level_number, CAMPAIGN_LEVELS])
 		if _counts_as_today():
 			stats.mark_daily_started(lang, _daily_progress(false))
+		_save_resume()
 		_analytics_event("game_start", {"level": 1, "practice": practice})
 	)
 
@@ -815,7 +832,7 @@ func _restart_current() -> void:
 func _enter_game_ui() -> void:
 	menu_ui.visible = false
 	_set_hud_visible(true)
-	restart_button.visible = mode == Mode.INFINITE or practice or not _counts_as_today()
+	restart_button.visible = false # o progresso e salvo; nao ha reinicio
 	target_panel.visible = mode == Mode.INFINITE
 	_update_target_slot()
 	_layout_hud()
@@ -1531,6 +1548,7 @@ func _submit() -> void:
 		_maybe_spawn_infinite_enemy()
 	if _counts_as_today():
 		stats.save_daily_progress(lang, _daily_progress(false))
+	_save_resume()
 	_refresh_board()
 	if not game_over:
 		_message(T("msg_confirmed"))
@@ -1701,6 +1719,10 @@ func _spawn_enemy_at(kind: String, cell: Vector2i, decor: bool = false) -> Dicti
 	material.emission = style["color"]
 	material.emission_energy_multiplier = 0.18
 	material.roughness = 0.6
+	# O inimigo flutua acima do tabuleiro: e desenhado depois das letras e
+	# icones dos blocos (que nao usam teste de profundidade) para cobri-los.
+	material.no_depth_test = true
+	material.render_priority = 10
 	body.material_override = material
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(body)
@@ -1728,6 +1750,7 @@ func _spawn_enemy_at(kind: String, cell: Vector2i, decor: bool = false) -> Dicti
 		label.pixel_size = 0.006
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
+		label.render_priority = 11
 		label.modulate = Color("#fff1f4")
 		label.position = Vector3(0, 0.05, 0)
 		body.add_child(label)
@@ -2289,6 +2312,76 @@ func _sync_visible_board(force: bool = false) -> void:
 # =============================================================================
 # 9. ETAPAS DO DIARIO, RESULTADO, PLACARES E COMPARTILHAMENTO
 # =============================================================================
+# --- Salvar e retomar o Diario -----------------------------------------------------
+func _save_resume() -> void:
+	if mode != Mode.DAILY or practice or game_over or daily_day < 0:
+		return
+	stats.save_resume(lang, daily_day, _snapshot())
+	resume_saved_at = elapsed
+
+func _snapshot() -> Dictionary:
+	var word_list: Array = []
+	for w in words:
+		word_list.append({"answer": w["answer"], "clue": w.get("clue", ""), "category": w.get("category", "GERAL"),
+			"difficulty": int(w.get("difficulty", 1)), "start": w["start"], "dir": w["dir"],
+			"state": w["state"], "spawned": bool(w.get("spawned", false))})
+	var enemy_list: Array = []
+	for e in enemies:
+		if not bool(e["decor"]):
+			enemy_list.append({"kind": e["kind"], "cell": e["cell"], "letter": e["letter"], "charged": e["charged"], "phase": e["phase"]})
+	return {"v": 1, "words": word_list, "used": used.keys(), "zones": zones.duplicate(true), "level": level_number,
+		"points": points, "coins": coins, "crowns": crowns, "energy": energy, "combo": combo,
+		"hints": hints_remaining, "elapsed": elapsed, "stage_elapsed": stage_elapsed,
+		"penalty": time_penalty_banked, "pickups": pickups.duplicate(), "exit": exit_cell,
+		"route": Array(level_route), "pins": fixed_branch_answers.duplicate(), "category": current_category,
+		"records": Array(stage_records).duplicate(true), "run_stats": run_stats.duplicate(),
+		"enemies": enemy_list, "rng": rng.state, "last": last_solved_word}
+
+func _restore_snapshot(snap: Dictionary) -> void:
+	words.clear()
+	for w in snap.get("words", []):
+		words.append((w as Dictionary).duplicate(true))
+	used.clear()
+	for answer in snap.get("used", []):
+		used[answer] = true
+	zones.clear()
+	for z in snap.get("zones", []):
+		zones.append((z as Dictionary).duplicate())
+	level_number = int(snap.get("level", 1))
+	points = int(snap.get("points", 0))
+	coins = int(snap.get("coins", 0))
+	crowns = int(snap.get("crowns", 0))
+	energy = int(snap.get("energy", ENERGY_MAX))
+	combo = int(snap.get("combo", 0))
+	hints_remaining = int(snap.get("hints", HINTS_PER_LEVEL))
+	elapsed = float(snap.get("elapsed", 0.0))
+	stage_elapsed = float(snap.get("stage_elapsed", 0.0))
+	time_penalty_banked = int(snap.get("penalty", 0))
+	pickups = (snap.get("pickups", {}) as Dictionary).duplicate()
+	exit_cell = snap.get("exit", Vector2i(999999, 999999))
+	level_route.clear()
+	for c in snap.get("route", []):
+		level_route.append(c)
+	fixed_branch_answers = (snap.get("pins", {}) as Dictionary).duplicate()
+	current_category = String(snap.get("category", "GERAL"))
+	stage_records.clear()
+	for r in snap.get("records", []):
+		stage_records.append((r as Dictionary).duplicate())
+	run_stats = (snap.get("run_stats", run_stats) as Dictionary).duplicate()
+	last_solved_word = clampi(int(snap.get("last", 0)), 0, words.size() - 1)
+	_rebuild_word_index()
+	for e in snap.get("enemies", []):
+		var enemy: Dictionary = _spawn_enemy_at(String(e["kind"]), e["cell"])
+		enemy["charged"] = bool(e.get("charged", false))
+		enemy["phase"] = int(e.get("phase", 0))
+		if String(e["kind"]) == "hunter":
+			enemy["letter"] = String(e.get("letter", ""))
+			for child in (enemy["body"] as Node).get_children():
+				if child is Label3D:
+					(child as Label3D).text = enemy["letter"]
+	rng.state = int(snap.get("rng", rng.state))
+	resume_saved_at = elapsed
+
 ## Partida que vale para o placar do dia (nao e treino nem Diario anterior).
 func _counts_as_today() -> bool:
 	return mode == Mode.DAILY and not practice and daily_day == StatsStore.local_day()
@@ -2372,6 +2465,7 @@ func _advance_diary_stage() -> void:
 	_message(T("msg_stage") % [level_number, String(carried["answer"])])
 	if _counts_as_today():
 		stats.save_daily_progress(lang, _daily_progress(false))
+	_save_resume()
 	_analytics_event("level_start", {"level": level_number})
 
 func _daily_progress(victory: bool) -> Dictionary:
@@ -2389,7 +2483,7 @@ func _daily_progress(victory: bool) -> Dictionary:
 		"crowns": int(run_stats.get("crowns", 0)), "coins": int(run_stats.get("coins", 0)),
 		"time": int(elapsed), "hints": int(run_stats.get("hints_used", 0)),
 		"destroyed": int(run_stats.get("destroyed", 0)), "max_combo": int(run_stats.get("max_combo", 0)),
-		"energy": energy, "stages": stage_list, "number": StatsStore.number_for_day(daily_day), "lang": lang,
+		"energy": energy, "stages": stage_list, "number": StatsStore.number_for_day(daily_day), "day": daily_day, "lang": lang,
 	}
 
 func _show_result(victory: bool, reason: String) -> void:
@@ -2400,6 +2494,8 @@ func _show_result(victory: bool, reason: String) -> void:
 	if mode == Mode.DAILY:
 		data = _daily_progress(victory)
 		data["practice"] = practice
+		if not practice:
+			stats.clear_resume(lang, daily_day)
 		if _counts_as_today():
 			stats.record_daily(lang, data)
 		elif not practice:
@@ -2453,37 +2549,46 @@ func _show_trail_camera() -> void:
 	_sync_visible_board(true)
 	_refresh_board()
 
+## Texto de compartilhar no estilo dos jogos diarios (term.ooo, Conexo): uma
+## frase com o numero e a data do desafio, uma linha de emojis com o resultado
+## de cada etapa (sem revelar palavras) e o link do jogo.
 func _share_text(data: Dictionary) -> String:
-	var flag: String = "🇧🇷" if String(data.get("lang", lang)) == "pt" else "🇺🇸"
 	var lines: PackedStringArray = []
+	var url: String = "https://%s/" % SITE_URL
 	if String(data.get("mode", "daily")) == "daily":
-		lines.append("Across Words #%d %s%s" % [int(data.get("number", 1)), flag, (" (" + T("practice_tag") + ")") if bool(data.get("practice", false)) else ""])
-		if bool(data.get("victory", false)):
-			lines.append("🏆 " + T("share_won"))
+		var victory: bool = bool(data.get("victory", false))
+		var stage: int = int(data.get("stage", 1))
+		var number: int = int(data.get("number", StatsStore.puzzle_number()))
+		var day: int = int(data.get("day", StatsStore.day_for_number(number)))
+		if bool(data.get("practice", false)):
+			lines.append(T("share_practice_won") % CAMPAIGN_LEVELS if victory else T("share_practice_lost") % [stage, CAMPAIGN_LEVELS])
+		elif victory:
+			lines.append(T("share_daily_won") % [number, _format_date(day), CAMPAIGN_LEVELS])
 		else:
-			lines.append("🧱 " + T("share_lost") % [int(data.get("stage", 1)), CAMPAIGN_LEVELS])
-		lines.append("⭐ %s %s · ⏱️ %s" % [_format_int(int(data.get("score", 0))), T("share_points"), _format_clock(int(data.get("time", 0)))])
+			lines.append(T("share_daily_lost") % [number, _format_date(day), stage, CAMPAIGN_LEVELS])
+		lines.append("")
+		var row: String = ""
 		var stage_list: Array = data.get("stages", [])
-		var numbers := ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"]
 		for i in range(CAMPAIGN_LEVELS):
-			var line: String = numbers[i] + " "
 			if i < stage_list.size():
-				var rec: Dictionary = stage_list[i]
-				var crown_count: int = int(rec.get("crowns", 0))
-				for k in range(3):
-					line += "👑" if k < crown_count else "⬛"
-				line += " ✅" if bool(rec.get("completed", false)) else " ❌"
+				row += "🟩" if bool((stage_list[i] as Dictionary).get("completed", false)) else "🟥"
 			else:
-				line += "▫️▫️▫️"
-			lines.append(line)
-		lines.append("✏️ %d %s · ✖️ %d %s" % [int(data.get("words", 0)), T("share_words"), int(data.get("crossings", 0)), T("share_crossings")])
+				row += "⬛"
+		lines.append(row)
+		lines.append(T("share_daily_line") % [int(data.get("crowns", 0)), CAMPAIGN_LEVELS * 3, _format_int(int(data.get("score", 0))), _format_clock(int(data.get("time", 0)))])
 	else:
-		lines.append("Across Words ∞ %s" % flag)
-		lines.append("⭐ %s %s · ✏️ %d %s" % [_format_int(int(data.get("score", 0))), T("share_points"), int(data.get("words", 0)), T("share_words")])
-		lines.append("✖️ %d %s · 🧭 %d · 📜 %d" % [int(data.get("crossings", 0)), T("share_crossings"), int(data.get("distance", 0)), int(data.get("targets", 0))])
-		lines.append("👑 %d · ⏱️ %s" % [int(data.get("crowns", 0)), _format_clock(int(data.get("time", 0)))])
-	lines.append(SITE_URL)
+		lines.append(T("share_infinite") % [_format_int(int(data.get("score", 0))), int(data.get("words", 0))])
+		lines.append("")
+		lines.append(T("share_infinite_line") % [int(data.get("distance", 0)), int(data.get("targets", 0)), int(data.get("crowns", 0))])
+	lines.append("")
+	lines.append(url)
 	return "\n".join(lines)
+
+func _format_date(day: int) -> String:
+	var d: Dictionary = Time.get_date_dict_from_unix_time(day * 86400)
+	if lang == "en":
+		return "%02d/%02d/%04d" % [int(d["month"]), int(d["day"]), int(d["year"])]
+	return "%02d/%02d/%04d" % [int(d["day"]), int(d["month"]), int(d["year"])]
 
 func _share(text: String) -> void:
 	DisplayServer.clipboard_set(text)
@@ -2812,7 +2917,7 @@ func _make_ui() -> void:
 	pause_stats = _make_label("", 18)
 	pause_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pause_col.add_child(pause_stats)
-	pause_warning = _make_label(T("pause_warning"), 15, RED)
+	pause_warning = _make_label(T("pause_warning"), 15, TEXT_DIM)
 	pause_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pause_col.add_child(pause_warning)
 	pause_col.add_child(_make_button(T("resume"), _close_pause, "gold", 52))
@@ -2899,6 +3004,14 @@ func _set_hud_visible(value: bool) -> void:
 func _layout_hud() -> void:
 	if not is_instance_valid(hud_top):
 		return
+	# Retrato usa a base 720x1280; em telas largas (computador) a base passa a
+	# 900x900, o que deixa textos e paineis bem maiores na mesma janela.
+	var win: Window = get_window()
+	var win_size := Vector2(win.size)
+	if win_size.x > 1.0 and win_size.y > 1.0:
+		var base := Vector2i(900, 900) if win_size.x > win_size.y * 1.15 else Vector2i(720, 1280)
+		if win.content_scale_size != base:
+			win.content_scale_size = base
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	if screen.x < 1.0 or screen.y < 1.0:
 		return
@@ -2927,11 +3040,14 @@ func _layout_hud() -> void:
 	card.offset_right = card_width * 0.5
 	card.offset_top = -250.0
 	card.offset_bottom = -68.0
-	for panel in [pause_panel, result_panel, stats_panel, tutorial_panel]:
+	for panel in [pause_panel, tutorial_panel]:
 		panel.custom_minimum_size.x = minf(screen.x - 24.0, 560.0)
+	# Resultado e placar: no computador ocupam a largura em duas colunas.
+	var big_width: float = minf(screen.x - 48.0, 1120.0) if wide else minf(screen.x - 24.0, 560.0)
 	for panel in [result_panel, stats_panel]:
+		panel.custom_minimum_size.x = big_width
 		var scroll: ScrollContainer = panel.get_child(0)
-		scroll.custom_minimum_size.x = minf(screen.x - 64.0, 520.0)
+		scroll.custom_minimum_size.x = big_width - 40.0
 	_apply_camera_zoom()
 	_sync_visible_board(true)
 	if not words.is_empty():
@@ -3013,6 +3129,41 @@ func _show_panel(panel: PanelContainer) -> void:
 	tw.tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
 
 ## Painel rolavel do tamanho do conteudo, limitado pela altura da tela.
+func _is_wide() -> bool:
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	return screen.x > screen.y
+
+## No computador, divide o conteudo de um painel em duas colunas: cabecalho no
+## topo, itens [header_count, split_at) a esquerda, o resto a direita e os
+## ultimos footer_count (botoes) embaixo, ocupando a largura toda.
+func _columnize(box: VBoxContainer, header_count: int, split_at: int, footer_count: int) -> void:
+	if not _is_wide():
+		return
+	var kids: Array[Node] = box.get_children()
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for col in [left, right]:
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", box.get_theme_constant("separation"))
+		cols.add_child(col)
+	for i in range(header_count, kids.size() - footer_count):
+		var kid: Node = kids[i]
+		box.remove_child(kid)
+		(left if i < split_at else right).add_child(kid)
+	box.add_child(cols)
+	box.move_child(cols, header_count)
+	var footer_kids: Array[Node] = kids.slice(kids.size() - footer_count)
+	if footer_count > 1:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		for kid in footer_kids:
+			box.remove_child(kid)
+			(kid as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(kid)
+		box.add_child(row)
+
 func _fit_scroll(panel: PanelContainer) -> void:
 	var scroll: ScrollContainer = panel.get_child(0)
 	var box: Control = scroll.get_child(0)
@@ -3030,7 +3181,7 @@ func _toggle_pause() -> void:
 		_close_pause()
 		return
 	pause_stats.text = T("pause_stats") % [T("mode_daily") if mode == Mode.DAILY else T("mode_infinite"), level_number, _format_int(_display_score()), int(run_stats["words"]), int(run_stats["crossings"]), int(run_stats["crowns"]), energy, _energy_capacity(), _format_clock(int(elapsed))]
-	pause_warning.visible = _counts_as_today()
+	pause_warning.visible = mode == Mode.DAILY and not practice
 	_show_panel(pause_panel)
 	entry.release_focus()
 
@@ -3039,10 +3190,8 @@ func _close_pause() -> void:
 
 func _pause_to_main_menu() -> void:
 	_analytics_event("game_abandon", {"level": level_number, "elapsed_seconds": int(elapsed)})
-	if _counts_as_today():
-		var data: Dictionary = _daily_progress(false)
-		data["reason"] = "abandoned"
-		stats.record_daily(lang, data)
+	if mode == Mode.DAILY and not practice:
+		_save_resume() # o Diario fica salvo; ao voltar, continua de onde parou
 	elif mode == Mode.INFINITE:
 		stats.record_infinite(lang, {"score": points, "words": int(run_stats["words"]), "distance": int(run_stats["distance"]), "targets": int(run_stats["targets"])})
 	_hide_overlays()
@@ -3189,6 +3338,11 @@ func _build_result_panel(data: Dictionary) -> void:
 			[str(data["destroyed"]), T("stat_destroyed"), RED]]))
 	var share_text: String = _share_text(data)
 	result_box.add_child(_make_button(T("share"), func() -> void: _share(share_text), "green", 58))
+	var split_at: int = result_box.get_child_count()
+	var share_preview := _make_label(share_text, 15, TEXT_DIM)
+	share_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if _is_wide() and not (daily and not bool(data.get("practice", false))):
+		result_box.add_child(share_preview)
 	if daily and not bool(data.get("practice", false)):
 		var highlight: int = CAMPAIGN_LEVELS if victory else clampi(int(data["stage"]) - 1, 0, CAMPAIGN_LEVELS - 1)
 		_daily_summary_block(result_box, highlight)
@@ -3210,6 +3364,7 @@ func _build_result_panel(data: Dictionary) -> void:
 	buttons.add_child(again)
 	result_box.add_child(buttons)
 	result_box.add_child(_make_button(T("back_menu"), func() -> void: _show_menu(), "key", 48))
+	_columnize(result_box, 2, split_at, 2)
 	_set_hud_visible(false)
 	_show_panel(result_panel)
 	_fit_scroll(result_panel)
@@ -3227,6 +3382,8 @@ func _show_daily_stats_panel(from_daily: bool) -> void:
 	if today and not last.is_empty():
 		highlight = CAMPAIGN_LEVELS if bool(last.get("victory", false)) else clampi(int(last.get("stage", 1)) - 1, 0, CAMPAIGN_LEVELS - 1)
 	_daily_summary_block(stats_box, highlight)
+	stats_box.add_child(_countdown_label())
+	var split_at: int = stats_box.get_child_count()
 	if today and not last.is_empty():
 		stats_box.add_child(_make_label(T("stats_today") % int(last.get("number", StatsStore.puzzle_number())), 18, CURRENT_WORD))
 		stats_box.add_child(_stage_strip(last.get("stages", [])))
@@ -3235,14 +3392,15 @@ func _show_daily_stats_panel(from_daily: bool) -> void:
 		share_data["mode"] = "daily"
 		var share_text: String = _share_text(share_data)
 		stats_box.add_child(_make_button(T("share"), func() -> void: _share(share_text), "green", 54))
-	stats_box.add_child(_countdown_label())
 	var inf: Dictionary = stats.infinite(lang)
 	stats_box.add_child(_make_label(T("stats_infinite_header"), 20, CURRENT_WORD))
 	stats_box.add_child(_stat_grid([[_format_int(int(inf["best_score"])), T("stat_best"), CURRENT_WORD], [str(inf["best_words"]), T("stat_words")], [str(inf["best_distance"]), T("stat_distance")], [str(inf["games"]), T("stat_played")], [str(inf["targets"]), T("stat_targets"), Color("#e3b27a")], [str(d["total_crowns"]), T("stat_crowns"), GOLD]]))
 	if from_daily and today:
 		stats_box.add_child(_make_button(T("practice"), func() -> void: _start_daily(true), "lilac", 50))
+	var footer_start: int = stats_box.get_child_count()
 	stats_box.add_child(_make_button(T("archive_button"), func() -> void: _show_archive_panel(), "lilac", 50))
 	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
+	_columnize(stats_box, 2, split_at, stats_box.get_child_count() - footer_start + (1 if from_daily and today else 0))
 	_show_panel(stats_panel)
 	_fit_scroll(stats_panel)
 
@@ -3257,7 +3415,7 @@ func _show_archive_panel() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stats_box.add_child(note)
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 7 if _is_wide() else 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	stats_box.add_child(grid)
@@ -3422,7 +3580,7 @@ func _process(delta: float) -> void:
 	_update_hud_fade(delta)
 	if mode == Mode.MENU:
 		_menu_idle(delta)
-	elif not game_over and not transition_busy:
+	elif not game_over and not transition_busy and not _overlay_open():
 		if level_intro_remaining > 0.0:
 			level_intro_remaining = maxf(0.0, level_intro_remaining - delta)
 			var zoom_duration: float = LEVEL_INTRO_SECONDS - LEVEL_INTRO_HOLD_SECONDS
@@ -3436,6 +3594,8 @@ func _process(delta: float) -> void:
 		else:
 			elapsed += delta
 			stage_elapsed += delta
+			if mode == Mode.DAILY and elapsed - resume_saved_at >= 10.0:
+				_save_resume()
 			if energy <= 0:
 				_show_result(false, T("reason_energy"))
 			if mode == Mode.INFINITE:
