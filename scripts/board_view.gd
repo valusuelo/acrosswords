@@ -482,11 +482,17 @@ func _release_sprite(tile: Tile) -> void:
 
 func _place_label(tile: Tile) -> void:
 	var pos := Vector3(float(tile.cell.x) * GAP, tile.shown_h + LETTER_Y * tile.scale, float(tile.cell.y) * ROW_GAP)
+	# Letras e icones desenham por cima de tudo (sem teste de profundidade),
+	# entao somem sozinhos quando o bloco esta abaixo da mesa (afundando ou
+	# ainda subindo do abismo).
+	var hidden: float = 1.0 - clampf((tile.shown_h + 0.55) / 0.45, 0.0, 1.0)
 	if tile.label != null:
 		tile.label.position = pos
+		tile.label.transparency = hidden
 	if tile.sprite != null:
 		tile.sprite.position = pos
 		tile.sprite.modulate = tile.shown_skirt
+		tile.sprite.transparency = hidden
 
 # ---------------------------------------------------------------------------
 # Atualizacao por quadro (somente blocos ativos)

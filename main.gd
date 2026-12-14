@@ -124,6 +124,7 @@ var level_route: Array[Vector2i] = []
 var fixed_branch_answers: Dictionary = {}
 var current_category: String = "GERAL"
 var daily_seed: String = ""
+var daily_day: int = -1 # dia local do desafio em jogo (hoje ou um Diario anterior)
 var level_intro_remaining: float = 0.0
 var level_intro_start_size: float = 18.0
 var result_data: Dictionary = {}
@@ -216,6 +217,7 @@ var menu_ui: Control
 var menu_card_title: Label
 var menu_card_body: Label
 var menu_card_button: Button
+var menu_archive_button: Button
 var menu_footer: Control
 var overlay_layer: CanvasLayer
 var dim: ColorRect
@@ -248,8 +250,7 @@ func _ready() -> void:
 	chunky.variation_embolden = 1.0
 	game_font = chunky
 	stats.load_data()
-	var default_lang: String = "pt" if OS.get_locale_language() == "pt" else "en"
-	lang = String(stats.get_setting("lang", default_lang))
+	lang = String(stats.get_setting("lang", _detect_language()))
 	stats.resolve_abandoned("pt")
 	stats.resolve_abandoned("en")
 	_load_word_bank()
@@ -298,6 +299,20 @@ func _load_word_bank() -> void:
 			words_by_initial[initial] = []
 		words_by_initial[initial].append(item)
 	print("Across Words: %d palavras (%s)" % [word_bank.size(), lang])
+
+## Idioma inicial: o do navegador (Web) ou o do sistema. Sem suporte -> ingles.
+const LANGUAGES := [["pt", "PORTUGUÊS"], ["en", "ENGLISH"]]
+
+func _detect_language() -> String:
+	var code: String = OS.get_locale_language()
+	if OS.has_feature("web"):
+		var browser: Variant = JavaScriptBridge.eval("(navigator.languages && navigator.languages[0]) || navigator.language || ''", true)
+		if browser is String and String(browser) != "":
+			code = String(browser).substr(0, 2).to_lower()
+	for entry in LANGUAGES:
+		if String(entry[0]) == code:
+			return code
+	return "en"
 
 func _set_language(new_lang: String) -> void:
 	if new_lang == lang:
@@ -422,15 +437,15 @@ func _make_world() -> void:
 # Layouts do menu: cada botao e uma palavra cruzada no proprio tabuleiro.
 # Gerados por busca para que nenhuma letra encoste em outra palavra.
 const MENU_LAYOUTS := {
-	"pt": {"offset": Vector2i(4, 5), "words": [
+	"pt": {"offset": Vector2i(3, 5), "words": [
 		["ACROSS", 2, 1, "H", "title"], ["WORDS", 5, 0, "V", "title"],
-		["ENGLISH", 0, 4, "H", "lang"], ["INFINITO", 1, 3, "V", "infinite"],
+		["LINGUAS", -1, 4, "H", "lang"], ["INFINITO", 1, 3, "V", "infinite"],
 		["DIARIO", 0, 6, "H", "daily"], ["TUTORIAL", 1, 9, "H", "tutorial"],
 		["PLACAR", 7, 5, "V", "stats"]]},
 	"en": {"offset": Vector2i(4, 6), "words": [
 		["ACROSS", 1, 1, "H", "title"], ["WORDS", 4, 0, "V", "title"],
 		["DAILY", 4, 3, "H", "daily"], ["STATS", 0, 4, "H", "stats"],
-		["TUTORIAL", 3, 4, "V", "tutorial"], ["PORTUGUES", 0, 6, "H", "lang"],
+		["TUTORIAL", 3, 4, "V", "tutorial"], ["LANGUAGE", 7, 3, "V", "lang"],
 		["ENDLESS", 0, 11, "H", "infinite"]]},
 }
 
@@ -464,7 +479,7 @@ func _build_menu_words() -> void:
 func _show_menu(animated: bool = true) -> void:
 	if transition_busy:
 		return
-	var origin: Vector2i = _cells(words[last_solved_word])[0] if animated and last_solved_word >= 0 and last_solved_word < words.size() else Vector2i.ZERO
+	var origin: Vector2i = _screen_center_cell() if animated else Vector2i.ZERO
 	_hide_overlays()
 	_run_transition(origin, func() -> void:
 		mode = Mode.MENU
@@ -544,6 +559,9 @@ func _update_menu_card() -> void:
 	menu_card_title.text = title
 	menu_card_body.text = body
 	menu_card_button.text = button_text
+	if is_instance_valid(menu_archive_button):
+		menu_archive_button.text = T("archive_short")
+		menu_archive_button.visible = action == "daily"
 
 func _activate_menu_word(index: int) -> void:
 	if transition_busy or index < 0 or index >= words.size():
@@ -554,7 +572,10 @@ func _activate_menu_word(index: int) -> void:
 		board.ripple(cells[i], float(i) * 0.03, 0.08)
 	var action: String = _menu_action_for(index)
 	_analytics_event("menu_select", {"action": action})
-	var timer := get_tree().create_timer(0.32)
+	if action in ["daily", "infinite"] and not (action == "daily" and stats.played_today(lang)):
+		# A camera centraliza a palavra escolhida antes da onda levar o menu.
+		_focus_cell(_word_center(index))
+	var timer := get_tree().create_timer(0.42 if action in ["daily", "infinite"] else 0.32)
 	timer.timeout.connect(func() -> void:
 		if mode != Mode.MENU:
 			return
@@ -576,15 +597,18 @@ func _activate_menu_word(index: int) -> void:
 			"stats":
 				_show_daily_stats_panel(false)
 			"lang":
-				_switch_language_from_menu()
+				_show_language_panel()
 			_:
 				board.ripple_area(cells[cells.size() / 2], 9, 0.16, 0.06)
 	)
 
-func _switch_language_from_menu() -> void:
-	var origin: Vector2i = _cells(words[last_solved_word])[0]
+func _switch_language_from_menu(new_lang: String) -> void:
+	_hide_overlays()
+	if new_lang == lang:
+		return
+	var origin: Vector2i = _word_center(last_solved_word)
 	_run_transition(origin, func() -> void:
-		_set_language("en" if lang == "pt" else "pt")
+		_set_language(new_lang)
 		_clear_enemies()
 		_reset_selection_state()
 		_build_menu_words()
@@ -598,21 +622,61 @@ func _switch_language_from_menu() -> void:
 func _run_transition(origin: Vector2i, setup: Callable, animated: bool = true) -> void:
 	transition_busy = true
 	if animated:
-		board.clear_all(true, origin, 0.022)
+		board.clear_all(true, origin, TRANSITION_FALL_STEP)
 		fading_letters.clear()
-		var timer := get_tree().create_timer(0.55)
+		# Espera so ate o ultimo bloco visivel afundar sob a mesa: a tela fica
+		# lisa e a camera pode trocar de lugar sem que se perceba o salto.
+		var timer := get_tree().create_timer(_fall_clear_time(origin))
 		await timer.timeout
 	else:
 		board.clear_all(false)
+	var previous_size: float = camera.size
+	# O novo tabuleiro emerge em onda a partir do centro (0,0) desde o primeiro
+	# bloco criado dentro do setup, sem "pipocar" de uma vez.
+	emerge_origin = Vector2i.ZERO
+	emerge_until = clock + 2.4
 	setup.call()
 	emerge_origin = _emerge_center()
-	emerge_until = clock + 2.2
 	visible_origin = Vector2i(999999, 999999)
 	camera.position = camera_target + Vector3(camera_pan_offset.x, 0.0, camera_pan_offset.y)
+	if animated and mode != Mode.MENU:
+		if level_intro_remaining > 0.0:
+			level_intro_start_size = previous_size
+		elif camera_size_override <= 0.0:
+			_ease_camera_size(previous_size, _normal_camera_size(), 1.1)
 	_apply_camera_zoom()
 	_sync_visible_board(true)
 	_refresh_board()
 	transition_busy = false
+
+const TRANSITION_FALL_STEP := 0.016
+
+## Tempo ate o bloco visivel mais distante da origem sumir sob a mesa.
+func _fall_clear_time(origin: Vector2i) -> float:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var far: int = 0
+	for corner in [Vector2(0, 0), Vector2(view.x, 0), Vector2(0, view.y), view]:
+		var cell: Vector2i = _screen_to_cell(corner)
+		far = maxi(far, absi(cell.x - origin.x) + absi(cell.y - origin.y))
+	return clampf(float(far) * TRANSITION_FALL_STEP + 0.36, 0.4, 0.75)
+
+func _ease_camera_size(from_size: float, to_size: float, duration: float) -> void:
+	camera_size_override = from_size
+	var tw := create_tween()
+	tw.tween_property(self, "camera_size_override", to_size, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		if is_equal_approx(camera_size_override, to_size):
+			camera_size_override = -1.0)
+
+func _word_center(index: int) -> Vector2i:
+	if index < 0 or index >= words.size():
+		return Vector2i.ZERO
+	var cells: Array[Vector2i] = _cells(words[index])
+	return cells[cells.size() / 2]
+
+func _screen_center_cell() -> Vector2i:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	return _screen_to_cell(view * 0.5)
 
 func _emerge_center() -> Vector2i:
 	if last_solved_word >= 0 and last_solved_word < words.size():
@@ -692,15 +756,16 @@ func _place_start_word() -> void:
 	last_solved_word = 0
 	_rebuild_word_index()
 
-func _start_daily(practice_run: bool) -> void:
+func _start_daily(practice_run: bool, day: int = -1) -> void:
 	_hide_overlays()
-	var origin: Vector2i = _emerge_center()
+	var origin: Vector2i = _emerge_center() if mode == Mode.MENU else _screen_center_cell()
 	_run_transition(origin, func() -> void:
 		mode = Mode.DAILY
 		level_mode = true
 		practice = practice_run
 		_reset_run()
-		daily_seed = "%s-%d" % [lang, StatsStore.local_day()] if not practice_run else "%s-p%d" % [lang, randi()]
+		daily_day = StatsStore.local_day() if day < 0 else day
+		daily_seed = "%s-%d" % [lang, daily_day] if not practice_run else "%s-p%d" % [lang, randi()]
 		rng.seed = hash(daily_seed + "-start")
 		_place_start_word()
 		zones.append({"center": Vector2i.ZERO, "radius": float(STAGE_RADII[0])})
@@ -708,19 +773,19 @@ func _start_daily(practice_run: bool) -> void:
 		energy = _energy_capacity()
 		_enter_game_ui()
 		camera_target = _camera_for_cell(Vector2i.ZERO)
-		level_intro_start_size = _zone_fit_size(_current_zone())
+		level_intro_start_size = camera.size
 		camera_size_override = level_intro_start_size
 		level_intro_remaining = LEVEL_INTRO_SECONDS
-		_select_anchor(0, 0)
+		_select_anchor(0, _best_restart_anchor(0))
 		_message(T("msg_daily_start") % String(words[0]["answer"]))
-		if not practice:
+		if _counts_as_today():
 			stats.mark_daily_started(lang, _daily_progress(false))
 		_analytics_event("game_start", {"level": 1, "practice": practice})
 	)
 
 func _start_infinite() -> void:
 	_hide_overlays()
-	var origin: Vector2i = _emerge_center()
+	var origin: Vector2i = _emerge_center() if mode == Mode.MENU else _screen_center_cell()
 	_run_transition(origin, func() -> void:
 		mode = Mode.INFINITE
 		level_mode = false
@@ -732,7 +797,7 @@ func _start_infinite() -> void:
 		_pick_target_word()
 		_enter_game_ui()
 		camera_target = _camera_for_cell(Vector2i.ZERO)
-		_select_anchor(0, 0)
+		_select_anchor(0, _best_restart_anchor(0))
 		_message(T("msg_infinite_start") % String(words[0]["answer"]))
 		_analytics_event("game_start", {"level": 1})
 	)
@@ -744,11 +809,13 @@ func _restart_current() -> void:
 		_start_infinite()
 	elif mode == Mode.DAILY and practice:
 		_start_daily(true)
+	elif mode == Mode.DAILY and not _counts_as_today():
+		_start_daily(false, daily_day)
 
 func _enter_game_ui() -> void:
 	menu_ui.visible = false
 	_set_hud_visible(true)
-	restart_button.visible = mode == Mode.INFINITE or practice
+	restart_button.visible = mode == Mode.INFINITE or practice or not _counts_as_today()
 	target_panel.visible = mode == Mode.INFINITE
 	_update_target_slot()
 	_layout_hud()
@@ -1462,7 +1529,7 @@ func _submit() -> void:
 		_enemy_turn()
 	if mode == Mode.INFINITE:
 		_maybe_spawn_infinite_enemy()
-	if mode == Mode.DAILY and not practice:
+	if _counts_as_today():
 		stats.save_daily_progress(lang, _daily_progress(false))
 	_refresh_board()
 	if not game_over:
@@ -1991,7 +2058,7 @@ func _create_tile(cell: Vector2i, from_abyss_fast: bool = false) -> void:
 		board.create(cell, look[0], look[1], look[2], 0.0, -0.65, 0.34)
 	elif emerge_until > clock:
 		var d: int = absi(cell.x - emerge_origin.x) + absi(cell.y - emerge_origin.y)
-		board.create(cell, look[0], look[1], look[2], minf(1.6, float(d) * 0.045))
+		board.create(cell, look[0], look[1], look[2], minf(1.4, float(d) * 0.04), -1.1, 0.8)
 	else:
 		board.create(cell, look[0], look[1], look[2])
 
@@ -2222,6 +2289,10 @@ func _sync_visible_board(force: bool = false) -> void:
 # =============================================================================
 # 9. ETAPAS DO DIARIO, RESULTADO, PLACARES E COMPARTILHAMENTO
 # =============================================================================
+## Partida que vale para o placar do dia (nao e treino nem Diario anterior).
+func _counts_as_today() -> bool:
+	return mode == Mode.DAILY and not practice and daily_day == StatsStore.local_day()
+
 func _stage_penalty() -> int:
 	return int(stage_elapsed) * (2 + _progression_level())
 
@@ -2299,7 +2370,7 @@ func _advance_diary_stage() -> void:
 	tw.tween_callback(func() -> void: camera_size_override = -1.0)
 	_toast(T("toast_stage") % [level_number, CAMPAIGN_LEVELS])
 	_message(T("msg_stage") % [level_number, String(carried["answer"])])
-	if not practice:
+	if _counts_as_today():
 		stats.save_daily_progress(lang, _daily_progress(false))
 	_analytics_event("level_start", {"level": level_number})
 
@@ -2318,7 +2389,7 @@ func _daily_progress(victory: bool) -> Dictionary:
 		"crowns": int(run_stats.get("crowns", 0)), "coins": int(run_stats.get("coins", 0)),
 		"time": int(elapsed), "hints": int(run_stats.get("hints_used", 0)),
 		"destroyed": int(run_stats.get("destroyed", 0)), "max_combo": int(run_stats.get("max_combo", 0)),
-		"energy": energy, "stages": stage_list, "number": StatsStore.puzzle_number(), "lang": lang,
+		"energy": energy, "stages": stage_list, "number": StatsStore.number_for_day(daily_day), "lang": lang,
 	}
 
 func _show_result(victory: bool, reason: String) -> void:
@@ -2329,8 +2400,10 @@ func _show_result(victory: bool, reason: String) -> void:
 	if mode == Mode.DAILY:
 		data = _daily_progress(victory)
 		data["practice"] = practice
-		if not practice:
+		if _counts_as_today():
 			stats.record_daily(lang, data)
+		elif not practice:
+			stats.record_archive(lang, int(data["number"]), data)
 	else:
 		data = {"victory": false, "score": points, "words": int(run_stats["words"]), "crossings": int(run_stats["crossings"]),
 			"crowns": int(run_stats["crowns"]), "coins": int(run_stats["coins"]), "time": int(elapsed),
@@ -2370,9 +2443,13 @@ func _show_trail_camera() -> void:
 	var aspect: float = view.x / maxf(1.0, view.y)
 	var span: Vector2 = max_c - min_c + Vector2(2, 2)
 	var fit: float = maxf(span.y * ROW_GAP * sin(deg_to_rad(-CAMERA_PITCH)), span.x * GAP / maxf(0.4, aspect)) * 1.15
+	# Parte do tamanho atual (o override pode estar desligado, em -1).
+	camera_size_override = camera.size
+	camera_zoom_factor = 1.0
+	map_vision_moves = 0
+	level_intro_remaining = 0.0
 	var tw := create_tween()
 	tw.tween_property(self, "camera_size_override", clampf(fit, _normal_camera_size(), 90.0), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	camera_zoom_factor = 1.0
 	_sync_visible_board(true)
 	_refresh_board()
 
@@ -2683,7 +2760,16 @@ func _make_ui() -> void:
 	card_col.add_child(menu_card_body)
 	menu_card_button = _make_button(T("menu_play"), func() -> void: _activate_menu_word(last_solved_word), "gold", 56)
 	menu_card_button.add_theme_font_size_override("font_size", 24)
-	card_col.add_child(menu_card_button)
+	var card_buttons := HBoxContainer.new()
+	card_buttons.add_theme_constant_override("separation", 8)
+	card_col.add_child(card_buttons)
+	menu_card_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_card_button.size_flags_stretch_ratio = 1.6
+	card_buttons.add_child(menu_card_button)
+	menu_archive_button = _make_button(T("archive_short"), func() -> void: _show_archive_panel(), "lilac", 56)
+	menu_archive_button.add_theme_font_size_override("font_size", 18)
+	menu_archive_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_buttons.add_child(menu_archive_button)
 	menu_footer = HBoxContainer.new()
 	menu_footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	menu_footer.offset_left = 16
@@ -2944,7 +3030,7 @@ func _toggle_pause() -> void:
 		_close_pause()
 		return
 	pause_stats.text = T("pause_stats") % [T("mode_daily") if mode == Mode.DAILY else T("mode_infinite"), level_number, _format_int(_display_score()), int(run_stats["words"]), int(run_stats["crossings"]), int(run_stats["crowns"]), energy, _energy_capacity(), _format_clock(int(elapsed))]
-	pause_warning.visible = mode == Mode.DAILY and not practice
+	pause_warning.visible = _counts_as_today()
 	_show_panel(pause_panel)
 	entry.release_focus()
 
@@ -2953,7 +3039,7 @@ func _close_pause() -> void:
 
 func _pause_to_main_menu() -> void:
 	_analytics_event("game_abandon", {"level": level_number, "elapsed_seconds": int(elapsed)})
-	if mode == Mode.DAILY and not practice:
+	if _counts_as_today():
 		var data: Dictionary = _daily_progress(false)
 		data["reason"] = "abandoned"
 		stats.record_daily(lang, data)
@@ -3155,6 +3241,73 @@ func _show_daily_stats_panel(from_daily: bool) -> void:
 	stats_box.add_child(_stat_grid([[_format_int(int(inf["best_score"])), T("stat_best"), CURRENT_WORD], [str(inf["best_words"]), T("stat_words")], [str(inf["best_distance"]), T("stat_distance")], [str(inf["games"]), T("stat_played")], [str(inf["targets"]), T("stat_targets"), Color("#e3b27a")], [str(d["total_crowns"]), T("stat_crowns"), GOLD]]))
 	if from_daily and today:
 		stats_box.add_child(_make_button(T("practice"), func() -> void: _start_daily(true), "lilac", 50))
+	stats_box.add_child(_make_button(T("archive_button"), func() -> void: _show_archive_panel(), "lilac", 50))
+	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
+	_show_panel(stats_panel)
+	_fit_scroll(stats_panel)
+
+# --- Diarios anteriores -------------------------------------------------------------
+## Grade com todos os desafios ate hoje (o mais recente primeiro). A cor de cada
+## bloco diz como terminou: verde venceu, lilas parou numa etapa, escuro nao jogou.
+func _show_archive_panel() -> void:
+	_clear_box(stats_box)
+	countdown_labels.clear()
+	stats_box.add_child(_make_label(T("archive_title"), 30, CURRENT_WORD))
+	var note := _make_label(T("archive_note"), 15, TEXT_DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_box.add_child(note)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	stats_box.add_child(grid)
+	var today_number: int = StatsStore.puzzle_number()
+	for number in range(today_number, 0, -1):
+		grid.add_child(_archive_tile(number, number == today_number))
+	var legend := _make_label(T("archive_legend"), 13, TEXT_DIM)
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_box.add_child(legend)
+	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
+	_show_panel(stats_panel)
+	_fit_scroll(stats_panel)
+
+func _archive_tile(number: int, is_today: bool) -> Button:
+	var entry_data: Dictionary = stats.archive_entry(lang, number)
+	var played: bool = not entry_data.is_empty()
+	var status: String = T("archive_today") if is_today and not played else T("archive_new")
+	var style: String = "gold" if is_today and not played else "key"
+	if played:
+		if bool(entry_data.get("victory", false)):
+			status = T("archive_won"); style = "green"
+		else:
+			status = T("archive_lost") % int(entry_data.get("stage", 1)); style = "lilac"
+	var button := _make_button("#%d\n%s" % [number, status], func() -> void: _open_archive_day(number), style, 64)
+	button.add_theme_font_size_override("font_size", 17)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return button
+
+func _open_archive_day(number: int) -> void:
+	var day: int = StatsStore.day_for_number(number)
+	if day == StatsStore.local_day() and stats.played_today(lang):
+		_show_daily_stats_panel(true)
+		return
+	_hide_overlays()
+	_start_daily(false, day)
+
+# --- Idiomas ------------------------------------------------------------------------
+func _show_language_panel() -> void:
+	_clear_box(stats_box)
+	countdown_labels.clear()
+	stats_box.add_child(_make_label(T("lang_title"), 30, CURRENT_WORD))
+	var note := _make_label(T("lang_note"), 15, TEXT_DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_box.add_child(note)
+	for entry_lang in LANGUAGES:
+		var code: String = String(entry_lang[0])
+		var label: String = String(entry_lang[1])
+		if code == lang:
+			label += "  ·  " + T("lang_current")
+		stats_box.add_child(_make_button(label, func() -> void: _switch_language_from_menu(code), "gold" if code == lang else "key", 56))
 	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
 	_show_panel(stats_panel)
 	_fit_scroll(stats_panel)

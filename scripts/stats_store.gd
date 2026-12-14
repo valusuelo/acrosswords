@@ -4,13 +4,22 @@ extends RefCounted
 ## pois cada idioma tem um banco de palavras e um desafio do dia proprios.
 
 const PATH := "user://across_words.cfg"
-const EPOCH_DATE := "2026-12-14T00:00:00" # desafio #1
+const EPOCH_DATE := "2026-12-01T00:00:00" # desafio #1
 const STAGES := 5
 
 var cfg := ConfigFile.new()
 
 func load_data() -> void:
 	cfg.load(PATH)
+	# O resultado do dia guardado antes do arquivo existir entra no arquivo.
+	for lang in ["pt", "en"]:
+		var s: String = _daily_section(lang)
+		var last_day: int = int(cfg.get_value(s, "last_day", -1))
+		var last: Dictionary = cfg.get_value(s, "last_result", {})
+		if last_day >= 0 and not last.is_empty() and archive_entry(lang, number_for_day(last_day)).is_empty():
+			last["number"] = number_for_day(last_day)
+			cfg.set_value(s, "last_result", last)
+			_write_archive(lang, number_for_day(last_day), last)
 
 func save() -> void:
 	cfg.save(PATH)
@@ -30,9 +39,17 @@ static func local_unix() -> int:
 static func local_day() -> int:
 	return int(floor(float(local_unix()) / 86400.0))
 
+static func epoch_day() -> int:
+	return int(Time.get_unix_time_from_datetime_string(EPOCH_DATE) / 86400)
+
 static func puzzle_number() -> int:
-	var epoch: int = int(Time.get_unix_time_from_datetime_string(EPOCH_DATE) / 86400)
-	return maxi(1, local_day() - epoch + 1)
+	return number_for_day(local_day())
+
+static func number_for_day(day: int) -> int:
+	return maxi(1, day - epoch_day() + 1)
+
+static func day_for_number(number: int) -> int:
+	return epoch_day() + number - 1
 
 static func seconds_to_next_day() -> int:
 	var now: int = local_unix()
@@ -111,6 +128,28 @@ func record_daily(lang: String, result: Dictionary, day: int = -999) -> void:
 	cfg.set_value(s, "last_day", day)
 	cfg.set_value(s, "last_result", result)
 	cfg.set_value(s, "started_day", day)
+	_write_archive(lang, number_for_day(day), result)
+	save()
+
+# --- Arquivo de Diarios ------------------------------------------------------
+# Cada desafio jogado (do dia ou anterior) guarda um resumo pelo numero, para o
+# menu de Diarios anteriores mostrar quais ja foram jogados e como terminaram.
+func archive_entry(lang: String, number: int) -> Dictionary:
+	return cfg.get_value("archive_" + lang, str(number), {})
+
+func _write_archive(lang: String, number: int, result: Dictionary) -> void:
+	cfg.set_value("archive_" + lang, str(number), {
+		"victory": bool(result.get("victory", false)), "stage": int(result.get("stage", 1)),
+		"score": int(result.get("score", 0)), "crowns": int(result.get("crowns", 0)),
+		"words": int(result.get("words", 0)), "time": int(result.get("time", 0)),
+		"crossings": int(result.get("crossings", 0)), "stages": result.get("stages", []),
+	})
+
+## Diario anterior: so o primeiro resultado conta (rejogar e livre, mas nao muda).
+func record_archive(lang: String, number: int, result: Dictionary) -> void:
+	if not archive_entry(lang, number).is_empty():
+		return
+	_write_archive(lang, number, result)
 	save()
 
 # --- Infinito --------------------------------------------------------------

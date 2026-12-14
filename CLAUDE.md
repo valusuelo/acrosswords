@@ -86,9 +86,16 @@ Claude-Session: <link da sessão atual>
   animações por canal (transition, flash, ripple, pulse, ghost, emerging).
   Não converter cores para linear no shader (fica escuro demais).
 - `scripts/stats_store.gd` — `user://across_words.cfg`, placares por idioma,
-  sequência, distribuição; Diário #1 = 2026-12-14 (`EPOCH_DATE`).
+  sequência, distribuição; Diário #1 = 2026-12-01 (`EPOCH_DATE`).
+  `archive_<lang>` guarda o resumo de cada Diário jogado (menu "Diários
+  anteriores"); só a partida de hoje (`_counts_as_today()`) mexe no placar.
 - `scripts/i18n.gd` — textos pt/en + 13 cartas do tutorial; `T(key)` em main.gd.
 - `scripts/tutorial_scene.gd` — ilustrações animadas desenhadas em 2D.
+- Idioma inicial = navegador (`_detect_language()`); menu de idiomas em
+  `_show_language_panel()` (lista `LANGUAGES`).
+- Transições: `_run_transition()` só troca a câmera de lugar quando todos
+  os blocos visíveis já afundaram (`_fall_clear_time`); letras/ícones somem
+  abaixo da mesa (`_place_label` no BoardView).
 - A fonte padrão NÃO tem glifos como ✖★♛◎✓ — não usar na interface
   (emoji só no texto copiado do compartilhamento).
 
