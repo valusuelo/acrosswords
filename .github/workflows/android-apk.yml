@@ -7,6 +7,9 @@ on:
     paths:
       - 'main.gd'
       - 'main.tscn'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'data/**'
       - 'project.godot'
       - 'export_presets.cfg'
       - '.github/workflows/android-apk.yml'

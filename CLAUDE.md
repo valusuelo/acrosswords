@@ -1,7 +1,7 @@
 # Across Words — notas para trabalhar neste repositório
 
-Jogo de palavras cruzadas em Godot 4.7 / GDScript. Quase toda a lógica
-fica em um único arquivo: `main.gd` (~3400+ linhas). Não há testes
+Jogo de palavras cruzadas em Godot 4.7 / GDScript. A lógica principal
+fica em `main.gd`, com módulos em `scripts/` (ver Arquitetura). Não há testes
 automatizados; a validação é feita rodando o próprio jogo (headless e,
 quando o bug é visual, com renderização real via Xvfb).
 
@@ -74,23 +74,41 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 Claude-Session: <link da sessão atual>
 ```
 
+## Arquitetura (v1.0)
+
+- `main.gd` (~3700 linhas) é dividido em 11 seções numeradas (`# 1. ...`
+  até `# 11. ...`): constantes/estado, inicialização e banco de palavras,
+  zonas circulares e dificuldade, mundo/menu-tabuleiro/transições em onda,
+  início de partida e planejamento das etapas, núcleo (seleção, prévia,
+  digitação, confirmação), coletáveis/palavra-alvo/inimigos, renderização,
+  etapas do Diário/resultado/compartilhamento, interface, entrada/câmera.
+- `scripts/board_view.gd` — TODOS os blocos são um único MultiMesh;
+  animações por canal (transition, flash, ripple, pulse, ghost, emerging).
+  Não converter cores para linear no shader (fica escuro demais).
+- `scripts/stats_store.gd` — `user://across_words.cfg`, placares por idioma,
+  sequência, distribuição; Diário #1 = 2026-12-14 (`EPOCH_DATE`).
+- `scripts/i18n.gd` — textos pt/en + 13 cartas do tutorial; `T(key)` em main.gd.
+- `scripts/tutorial_scene.gd` — ilustrações animadas desenhadas em 2D.
+- A fonte padrão NÃO tem glifos como ✖★♛◎✓ — não usar na interface
+  (emoji só no texto copiado do compartilhamento).
+
 ## Mapa rápido da mecânica de seleção (main.gd)
 
 - `words: Array[Dictionary]` — cada palavra tem `answer`, `dir` (Vector2i),
-  `start` (Vector2i), `state` ("active"/"solved"/...). `_cells(word)` dá as
-  células ocupadas.
+  `start` (Vector2i), `state` ("active"/"solved"/"destroyed"/"menu").
+  `_cells(word)` dá as células (com cache); `_rebuild_word_index()` mantém
+  o índice de letras ocupadas.
 - `preview_parent`/`preview_anchor`/`preview_dir` — âncora e direção sendo
-  usadas para ramificar uma nova palavra a partir de uma já resolvida.
-  `last_solved_word` é a palavra atualmente destacada em dourado.
+  usadas para ramificar uma nova palavra; `last_solved_word` é a palavra
+  destacada em dourado.
 - `_select_anchor(index, anchor)` → `_load_preview_choices()` →
-  `_possible_children()` (busca no `words_by_initial`, filtra por
-  `_occupied_letters()` e `_word_difficulty_allowed()`) → `_show_preview_choice()`.
+  `_possible_children()` (busca em `words_by_initial`, janela de
+  dificuldade `_difficulty_window()`, ordem determinística pelo
+  `daily_seed`) → `_show_preview_choice()`.
 - `_click_tile(p, entry_direction)`, `_solved_words_at_cell(cell)` e
-  `_branch_side_directions(anchor_cell)` tratam o caso de "canto" (célula
-  pertence a duas palavras cruzadas) — usam a direção de chegada do
-  arrasto/seta para desempatar qual palavra fica ativa.
-- `_refresh_board()` recalcula `tile_state` por célula e aplica cores;
-  `_queue_stage_open_tiles(cells, from_abyss)` anima blocos novos emergindo.
-- `data/words.json` é o banco de palavras. Entradas cuja dica termina em
-  `"(pl.)"` são variantes no plural e são filtradas no load
-  (`_load_word_bank`) — não devem voltar a ser usadas como candidatas.
+  `_branch_side_directions(anchor_cell)` tratam o caso de "canto". No menu,
+  `_click_tile` ativa o botão-palavra (`_activate_menu_word`).
+- `_refresh_board()` → `_tile_look()` por célula → BoardView.
+  `_run_transition()` faz a onda de saída/entrada entre telas.
+- `data/words.json` (pt) e `data/words_en.json` (en). Dicas terminadas em
+  `"(pl.)"` são filtradas no load (`_load_word_bank`).
