@@ -2248,6 +2248,21 @@ func _finish_at_portal() -> void:
 		else:
 			_show_result(true, T("reason_daily_done")))
 
+## Letra da palavra carregada (a partir do meio) que tem candidatas para ramificar.
+func _best_restart_anchor(index: int) -> int:
+	var cells: Array[Vector2i] = _cells(words[index])
+	var middle: int = cells.size() / 2
+	var dir: Vector2i = words[index]["dir"]
+	var sides: Array[Vector2i] = [Vector2i(dir.y, dir.x), -Vector2i(dir.y, dir.x)]
+	for offset in range(cells.size()):
+		for anchor in [middle - offset, middle + offset]:
+			if anchor < 0 or anchor >= cells.size() or not _inside_level(cells[anchor]):
+				continue
+			for side in sides:
+				if not _possible_children(index, anchor, side).is_empty():
+					return anchor
+	return middle
+
 ## Em vez de recomecar, o tabuleiro cresce: um circulo maior se abre a partir
 ## da palavra que tocou a saida. Palavras e circulos antigos permanecem.
 func _advance_diary_stage() -> void:
@@ -2272,7 +2287,7 @@ func _advance_diary_stage() -> void:
 	_refresh_board()
 	var keep_word: int = last_solved_word
 	last_solved_word = -1
-	_select_anchor(keep_word, carried_cells.size() / 2)
+	_select_anchor(keep_word, _best_restart_anchor(keep_word))
 	camera_pan_offset = Vector2.ZERO
 	camera_target = _camera_for_cell(center)
 	var normal: float = _normal_camera_size()
