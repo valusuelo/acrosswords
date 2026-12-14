@@ -95,6 +95,9 @@ func resolve_abandoned(lang: String) -> void:
 	var started: int = int(cfg.get_value(s, "started_day", -1))
 	if started < 0 or started == int(cfg.get_value(s, "last_day", -1)):
 		return
+	if started == local_day():
+		return # ainda e hoje: a partida continua salva e pode ser retomada
+	clear_resume(lang, started)
 	var progress: Dictionary = cfg.get_value(s, "progress", {})
 	var result: Dictionary = progress.duplicate(true)
 	result["victory"] = false
@@ -130,6 +133,21 @@ func record_daily(lang: String, result: Dictionary, day: int = -999) -> void:
 	cfg.set_value(s, "started_day", day)
 	_write_archive(lang, number_for_day(day), result)
 	save()
+
+# --- Partida em andamento ----------------------------------------------------
+# O tabuleiro inteiro de um Diario em andamento (de hoje ou anterior) fica salvo
+# por dia; ao voltar, o jogador continua exatamente de onde parou.
+func resume_snapshot(lang: String, day: int) -> Dictionary:
+	return cfg.get_value("resume_" + lang, str(day), {})
+
+func save_resume(lang: String, day: int, snapshot: Dictionary) -> void:
+	cfg.set_value("resume_" + lang, str(day), snapshot)
+	save()
+
+func clear_resume(lang: String, day: int) -> void:
+	if cfg.has_section_key("resume_" + lang, str(day)):
+		cfg.erase_section_key("resume_" + lang, str(day))
+		save()
 
 # --- Arquivo de Diarios ------------------------------------------------------
 # Cada desafio jogado (do dia ou anterior) guarda um resumo pelo numero, para o
