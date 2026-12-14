@@ -301,9 +301,12 @@ func _load_word_bank() -> void:
 		words_by_initial[initial].append(item)
 	print("Across Words: %d palavras (%s)" % [word_bank.size(), lang])
 
-## Idioma inicial: o do navegador (Web) ou o do sistema. Sem suporte -> ingles.
 const LANGUAGES := [["pt", "PORTUGUÊS"], ["en", "ENGLISH"]]
+const UI_SIZES := ["small", "medium", "large"]
+const UI_SCALE_LARGE := 0.70
+const MENU_CARD_TOP := 250.0
 
+## Idioma inicial: o do navegador (Web) ou o do sistema. Sem suporte -> ingles.
 func _detect_language() -> String:
 	var code: String = OS.get_locale_language()
 	if OS.has_feature("web"):
@@ -438,15 +441,15 @@ func _make_world() -> void:
 # Layouts do menu: cada botao e uma palavra cruzada no proprio tabuleiro.
 # Gerados por busca para que nenhuma letra encoste em outra palavra.
 const MENU_LAYOUTS := {
-	"pt": {"offset": Vector2i(3, 5), "words": [
-		["ACROSS", 2, 1, "H", "title"], ["WORDS", 5, 0, "V", "title"],
-		["LINGUAS", -1, 4, "H", "lang"], ["INFINITO", 1, 3, "V", "infinite"],
-		["DIARIO", 0, 6, "H", "daily"], ["TUTORIAL", 1, 9, "H", "tutorial"],
-		["PLACAR", 7, 5, "V", "stats"]]},
+	"pt": {"offset": Vector2i(5, 6), "words": [
+		["ACROSS", 0, 1, "H", "title"], ["WORDS", 3, 0, "V", "title"],
+		["DIARIO", 3, 3, "H", "daily"], ["INFINITO", 7, 3, "V", "infinite"],
+		["TUTORIAL", 2, 6, "H", "tutorial"], ["OPCOES", 5, 6, "V", "options"],
+		["PLACAR", 9, 5, "V", "stats"]]},
 	"en": {"offset": Vector2i(4, 6), "words": [
 		["ACROSS", 1, 1, "H", "title"], ["WORDS", 4, 0, "V", "title"],
 		["DAILY", 4, 3, "H", "daily"], ["STATS", 0, 4, "H", "stats"],
-		["TUTORIAL", 3, 4, "V", "tutorial"], ["LANGUAGE", 7, 3, "V", "lang"],
+		["TUTORIAL", 3, 4, "V", "tutorial"], ["OPTIONS", 1, 6, "H", "options"],
 		["ENDLESS", 0, 11, "H", "infinite"]]},
 }
 
@@ -471,7 +474,12 @@ func _build_menu_words() -> void:
 	# Itens decorativos espalhados pelo tabuleiro do menu.
 	var decor := {Vector2i(-4, -5): "crown", Vector2i(4, -3): "coin", Vector2i(-5, 4): "scroll", Vector2i(5, 6): "energy", Vector2i(-3, 7): "time"}
 	for cell in decor.keys():
-		if not occupied_cache.has(cell):
+		# So em celulas soltas: um item colado numa palavra parece uma letra dela.
+		var free: bool = true
+		for n in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if occupied_cache.has(cell + n):
+				free = false
+		if free:
 			pickups[cell] = decor[cell]
 	last_solved_word = daily_index
 	preview_parent = -1
@@ -494,7 +502,7 @@ func _show_menu(animated: bool = true) -> void:
 		_spawn_enemy_at("seeker", _free_menu_cell(Vector2i(4, -2)), true)
 		camera_zoom_factor = 1.0
 		camera_pan_offset = Vector2.ZERO
-		camera_target = _camera_for_cell(Vector2i(0, 0))
+		camera_target = _menu_camera_target()
 		camera_size_override = _menu_camera_size()
 		_set_hud_visible(false)
 		menu_ui.visible = true
@@ -503,12 +511,41 @@ func _show_menu(animated: bool = true) -> void:
 		menu_idle_timer = 2.5
 	, animated)
 
-func _menu_camera_size() -> float:
+## Enquadramento do menu: as palavras ficam na faixa livre entre o topo da
+## tela e o cartao de baixo, para o cartao nao cobrir opcoes como o TUTORIAL.
+## Devolve [alvo da camera, tamanho da camera].
+func _menu_frame() -> Array:
 	var view: Vector2 = get_viewport().get_visible_rect().size
-	var aspect: float = view.x / maxf(1.0, view.y)
-	var needed_w: float = 12.5 * GAP
-	var needed_h: float = 17.0 * ROW_GAP * sin(deg_to_rad(-CAMERA_PITCH))
-	return clampf(maxf(needed_h, needed_w / maxf(0.3, aspect)), 15.0, 26.0)
+	view = Vector2(maxf(view.x, 1.0), maxf(view.y, 1.0))
+	var lo := Vector2i(999999, 999999)
+	var hi := Vector2i(-999999, -999999)
+	for w in words:
+		for c in _cells(w):
+			lo = lo.min(c)
+			hi = hi.max(c)
+	if lo.x > hi.x:
+		lo = Vector2i(-5, -6)
+		hi = Vector2i(5, 6)
+	var cols: float = float(hi.x - lo.x + 1) + 2.0
+	var rows: float = float(hi.y - lo.y + 1) + 1.6
+	var top_px: float = 64.0
+	var bottom_px: float = view.y - MENU_CARD_TOP - 14.0
+	var avail: float = maxf(view.y * 0.35, bottom_px - top_px)
+	var row_world: float = ROW_GAP * sin(deg_to_rad(-CAMERA_PITCH))
+	var size_h: float = rows * row_world * view.y / avail
+	var size_w: float = cols * GAP * view.y / view.x
+	var size: float = clampf(maxf(size_h, size_w), 12.0, 32.0)
+	# Desloca a camera para baixo: o centro da faixa livre fica acima do meio da tela.
+	var shift_px: float = view.y * 0.5 - (top_px + bottom_px) * 0.5
+	var shift_rows: float = shift_px * size / view.y / row_world
+	var center := Vector2(float(lo.x + hi.x) * 0.5, float(lo.y + hi.y) * 0.5 + shift_rows)
+	return [Vector3(center.x * GAP, 25.0, center.y * ROW_GAP + CAMERA_BACK_OFFSET), size]
+
+func _menu_camera_size() -> float:
+	return float(_menu_frame()[1])
+
+func _menu_camera_target() -> Vector3:
+	return _menu_frame()[0]
 
 func _free_menu_cell(preferred: Vector2i) -> Vector2i:
 	for radius in range(0, 6):
@@ -555,10 +592,10 @@ func _update_menu_card() -> void:
 		"stats":
 			title = T("menu_stats_title")
 			body = T("menu_stats_body")
-		"lang":
-			title = T("menu_lang_title")
-			body = T("menu_lang_body")
-			button_text = T("menu_lang_button")
+		"options":
+			title = T("menu_options_title")
+			body = T("menu_options_body")
+			button_text = T("menu_options_button")
 		_:
 			title = "ACROSS WORDS"
 			body = T("menu_title_body")
@@ -603,8 +640,8 @@ func _activate_menu_word(index: int) -> void:
 				_show_tutorial()
 			"stats":
 				_show_daily_stats_panel(false)
-			"lang":
-				_show_language_panel()
+			"options":
+				_show_options_panel()
 			_:
 				board.ripple_area(cells[cells.size() / 2], 9, 0.16, 0.06)
 	)
@@ -619,6 +656,8 @@ func _switch_language_from_menu(new_lang: String) -> void:
 		_clear_enemies()
 		_reset_selection_state()
 		_build_menu_words()
+		camera_target = _menu_camera_target()
+		camera_size_override = _menu_camera_size()
 		_spawn_enemy_at("seeker", _free_menu_cell(Vector2i(4, -2)), true)
 		_select_anchor(last_solved_word, 0)
 		_update_menu_card()
@@ -3004,14 +3043,13 @@ func _set_hud_visible(value: bool) -> void:
 func _layout_hud() -> void:
 	if not is_instance_valid(hud_top):
 		return
-	# Retrato usa a base 720x1280; em telas largas (computador) a base passa a
-	# 900x900, o que deixa textos e paineis bem maiores na mesma janela.
+	# Tamanho da interface (OPCOES): a base 720x1280 encolhe para deixar
+	# textos, botoes e paineis maiores na mesma janela.
 	var win: Window = get_window()
-	var win_size := Vector2(win.size)
-	if win_size.x > 1.0 and win_size.y > 1.0:
-		var base := Vector2i(900, 900) if win_size.x > win_size.y * 1.15 else Vector2i(720, 1280)
-		if win.content_scale_size != base:
-			win.content_scale_size = base
+	var k: float = _ui_scale()
+	var base := Vector2i(roundi(720.0 * k), roundi(1280.0 * k))
+	if win.content_scale_size != base:
+		win.content_scale_size = base
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	if screen.x < 1.0 or screen.y < 1.0:
 		return
@@ -3038,16 +3076,22 @@ func _layout_hud() -> void:
 	card.anchor_bottom = 1.0
 	card.offset_left = -card_width * 0.5
 	card.offset_right = card_width * 0.5
-	card.offset_top = -250.0
+	card.offset_top = -MENU_CARD_TOP
 	card.offset_bottom = -68.0
 	for panel in [pause_panel, tutorial_panel]:
 		panel.custom_minimum_size.x = minf(screen.x - 24.0, 560.0)
-	# Resultado e placar: no computador ocupam a largura em duas colunas.
-	var big_width: float = minf(screen.x - 48.0, 1120.0) if wide else minf(screen.x - 24.0, 560.0)
+	# Resultado e placar: no computador ficam sempre grandes (escala propria,
+	# independente do tamanho da interface) e ocupam a largura em duas colunas.
+	var f: float = _big_panel_scale()
+	var big_width: float = minf(screen.x / f - 48.0, 1120.0) if wide else minf(screen.x - 24.0, 560.0)
 	for panel in [result_panel, stats_panel]:
 		panel.custom_minimum_size.x = big_width
 		var scroll: ScrollContainer = panel.get_child(0)
 		scroll.custom_minimum_size.x = big_width - 40.0
+		if panel.visible:
+			panel.scale = Vector2(f, f)
+	if mode == Mode.MENU and not transition_busy and not words.is_empty():
+		camera_target = _menu_camera_target()
 	_apply_camera_zoom()
 	_sync_visible_board(true)
 	if not words.is_empty():
@@ -3124,11 +3168,27 @@ func _show_panel(panel: PanelContainer) -> void:
 	panel.modulate.a = 0.0
 	panel.scale = Vector2(0.94, 0.94)
 	panel.pivot_offset = panel.size * 0.5
+	var target: float = _big_panel_scale() if panel == result_panel or panel == stats_panel else 1.0
+	panel.scale = Vector2(0.94, 0.94) * target
 	var tw := panel.create_tween().set_parallel(true)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.18)
-	tw.tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(panel, "scale", Vector2(target, target), 0.22).set_trans(Tween.TRANS_BACK)
 
-## Painel rolavel do tamanho do conteudo, limitado pela altura da tela.
+## Fator da base virtual para cada tamanho de interface (OPCOES).
+## "small" e o tamanho original; "large" deixa tudo ~43% maior.
+func _ui_scale() -> float:
+	match String(stats.get_setting("ui_size", "small")) if stats != null else "small":
+		"medium":
+			return 0.84
+		"large":
+			return UI_SCALE_LARGE
+	return 1.0
+
+## Escala extra do resultado e do placar no computador: ficam sempre do tamanho
+## da interface GRANDE, qualquer que seja a escolha.
+func _big_panel_scale() -> float:
+	return _ui_scale() / UI_SCALE_LARGE if _is_wide() else 1.0
+
 func _is_wide() -> bool:
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	return screen.x > screen.y
@@ -3170,7 +3230,8 @@ func _fit_scroll(panel: PanelContainer) -> void:
 	scroll.scroll_vertical = 0
 	await get_tree().process_frame
 	var screen: Vector2 = get_viewport().get_visible_rect().size
-	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y + 4.0, screen.y - 70.0)
+	var f: float = _big_panel_scale() if panel == result_panel or panel == stats_panel else 1.0
+	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y + 4.0, (screen.y - 70.0) / f)
 	panel.reset_size()
 
 # --- Pausa ---------------------------------------------------------------------
@@ -3452,11 +3513,12 @@ func _open_archive_day(number: int) -> void:
 	_hide_overlays()
 	_start_daily(false, day)
 
-# --- Idiomas ------------------------------------------------------------------------
-func _show_language_panel() -> void:
+# --- Opcoes: idioma e tamanho da interface ------------------------------------------
+func _show_options_panel(animated: bool = true) -> void:
 	_clear_box(stats_box)
 	countdown_labels.clear()
-	stats_box.add_child(_make_label(T("lang_title"), 30, CURRENT_WORD))
+	stats_box.add_child(_make_label(T("options_title"), 30, CURRENT_WORD))
+	stats_box.add_child(_make_label(T("lang_title"), 19, TEXT))
 	var note := _make_label(T("lang_note"), 15, TEXT_DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stats_box.add_child(note)
@@ -3466,9 +3528,31 @@ func _show_language_panel() -> void:
 		if code == lang:
 			label += "  ·  " + T("lang_current")
 		stats_box.add_child(_make_button(label, func() -> void: _switch_language_from_menu(code), "gold" if code == lang else "key", 56))
+	stats_box.add_child(_make_label(T("ui_size_title"), 19, TEXT))
+	var size_note := _make_label(T("ui_size_note"), 15, TEXT_DIM)
+	size_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_box.add_child(size_note)
+	var sizes := HBoxContainer.new()
+	sizes.add_theme_constant_override("separation", 8)
+	var current: String = String(stats.get_setting("ui_size", "small"))
+	for size_key in UI_SIZES:
+		var key: String = size_key
+		var button := _make_button(T("ui_size_" + key), func() -> void: _set_ui_size(key), "gold" if key == current else "key", 56)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sizes.add_child(button)
+	stats_box.add_child(sizes)
 	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
-	_show_panel(stats_panel)
+	if animated:
+		_show_panel(stats_panel)
 	_fit_scroll(stats_panel)
+
+func _set_ui_size(key: String) -> void:
+	if String(stats.get_setting("ui_size", "small")) == key:
+		return
+	stats.set_setting("ui_size", key)
+	_analytics_event("ui_size", {"size": key})
+	_layout_hud()
+	_show_options_panel(false)
 
 # --- Tutorial ---------------------------------------------------------------------
 func _build_tutorial_panel(col: VBoxContainer) -> void:
