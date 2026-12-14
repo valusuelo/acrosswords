@@ -1,23 +1,57 @@
 extends Node3D
+## Across Words — jogo de palavras cruzadas infinitas (Godot 4.7 / GDScript).
+##
+## Organizacao deste arquivo:
+##   1. Constantes, paleta e estado
+##   2. Inicializacao, idioma e banco de palavras
+##   3. Regioes do tabuleiro (circulos do Diario) e dificuldade
+##   4. Menu-tabuleiro e transicoes em onda
+##   5. Inicio de partida e planejamento das etapas
+##   6. Nucleo: selecao de ancora, previa, rascunhos, digitacao e confirmacao
+##   7. Coletaveis, palavra-alvo e inimigos
+##   8. Renderizacao (estado de cada casa -> BoardView)
+##   9. Etapas do Diario, resultado, placares e compartilhamento
+##  10. Interface (HUD, paineis, tutorial)
+##  11. Entrada (toque, mouse, teclado) e camera
+## Modulos auxiliares: scripts/board_view.gd (renderizacao em MultiMesh),
+## scripts/stats_store.gd (placares), scripts/i18n.gd (textos PT/EN),
+## scripts/tutorial_scene.gd (cards ilustrados do tutorial).
 
-# Across Words v0.10 — Godot 4.7, resposta única sincronizada entre teclado, slots e tabuleiro.
+const BoardView := preload("res://scripts/board_view.gd")
+const StatsStore := preload("res://scripts/stats_store.gd")
+const I18n := preload("res://scripts/i18n.gd")
+const TutorialScene := preload("res://scripts/tutorial_scene.gd")
+
+# =============================================================================
+# 1. CONSTANTES, PALETA E ESTADO
+# =============================================================================
+const GAP := 1.02
+const ROW_GAP := 1.12
+const CAMERA_BACK_OFFSET := 9.60
+const CAMERA_PITCH := -69.0
 const VISIBLE_RADIUS_X := 9
 const VISIBLE_RADIUS_Y := 15
-const GAP := 1.02 # passo entre colunas
-const ROW_GAP := 1.12 # linhas um pouco mais afastadas para compensar a perspectiva
-# Pequena inclinacao para mostrar as laterais dos blocos, preservando a leitura do tabuleiro.
-const CAMERA_BACK_OFFSET := 9.60
 const WORD_TIME := 38.0
-const STORY_MAP_TIME := 300.0
 const INFINITE_MAP_TIME := 360.0
 const ENERGY_MAX := 10
 const ENERGY_PER_LEVEL := 2
 const ENERGY_FINISH_BONUS := 25
-const REGEN_SECONDS := 20.0
-# Paleta medida diretamente da imagem de referencia enviada pelo criador.
+const HINTS_PER_LEVEL := 3
+const MAP_VISION_MOVES := 4
+const CAMPAIGN_LEVELS := 5
+const LEVEL_SAFE_RADIUS := 35
+const LEVEL_INTRO_SECONDS := 3.6
+const LEVEL_INTRO_HOLD_SECONDS := 1.0
+const WORD_FLASH_DURATION := 0.40
+const CHUNK := 7
+const TARGET_FRAGMENTS := 3
+const SITE_URL := "valusuelo.github.io/acrosswords"
+
 const BG := Color("#111522")
+const DECK := Color("#252b3d")
 const BASE := Color("#4f5772")
 const OUTER_TILE := Color("#2e3342")
+const OUTER_SKIRT := Color("#242936")
 const ACTIVE := Color("#999988")
 const SELECTED := Color("#ffffe3")
 const SOLVED := Color("#af9bcc")
@@ -29,3879 +63,3601 @@ const SIDE_SOLVED := Color("#75658f")
 const SIDE_ACTIVE := Color("#aaa48d")
 const SIDE_PREVIEW := Color("#656557")
 const SIDE_EXIT := Color("#2d6b24")
+const EXIT_TOP := Color("#56aa35")
 const TILE_LETTER := Color("#424242")
-const MAP_VISION_MOVES := 4
 const GOLD := Color("#f4d787")
 const RED := Color("#e97d9c")
+const SUCCESS := Color("#67cf76")
+const ERROR := Color("#e66a82")
+const DANGER := Color("#d9415f")
+const TEXT := Color("#e9eafa")
+const TEXT_DIM := Color("#bfc8e8")
+const PANEL := Color("#252b40")
+const PANEL_EDGE := Color("#7886ad")
+const KEY := Color("#343b55")
 
-const DICTIONARY := [
-    ["CASA", "Lugar onde moramos"], ["SOL", "Estrela que ilumina a Terra"],
-    ["LUA", "Satélite natural da Terra"], ["MAR", "Grande extensão de água salgada"],
-    ["RIO", "Curso natural de água"], ["FLOR", "Parte colorida de muitas plantas"],
-    ["GATO", "Felino doméstico"], ["PATO", "Ave de bico largo"],
-    ["ROSA", "Flor frequentemente associada ao amor"], ["VENTO", "Ar em movimento"],
-    ["TERRA", "Planeta em que vivemos"], ["PEDRA", "Fragmento sólido de rocha"],
-    ["PORTA", "Entrada que pode ser aberta"], ["LIVRO", "Obra formada por páginas"],
-    ["PONTE", "Construção para atravessar um obstáculo"], ["TEMPO", "Pode ser medido em segundos"],
-    ["NUVEM", "Conjunto de gotículas suspensas no céu"], ["AREIA", "Grãos finos encontrados na praia"],
-    ["NOITE", "Período sem luz solar direta"], ["FOLHA", "Parte verde de muitas plantas"],
-    ["RATO", "Pequeno roedor"], ["BOLO", "Doce comum em aniversários"],
-    ["MESA", "Móvel com tampo e pernas"], ["JANELA", "Abertura que deixa entrar luz"],
-    ["CAMPO", "Área aberta de terreno"], ["ESTRELA", "Astro que emite luz própria"],
-    ["LAGO", "Corpo de água cercado por terra"], ["MATO", "Vegetação espontânea"],
-    ["SAPO", "Anfíbio que costuma saltar"], ["FARO", "Sentido associado ao olfato"],
-    ["PENA", "Revestimento do corpo das aves"], ["PRAIA", "Faixa de areia junto ao mar"],
-    ["FONTE", "Local de onde brota água"], ["CARTA", "Mensagem escrita em papel"],
-    ["TRIGO", "Cereal utilizado para fazer farinha"], ["NORTE", "Um dos pontos cardeais"],
-    ["SUL", "Ponto cardeal oposto ao norte"], ["OESTE", "Direção em que o Sol se põe"],
-    ["LESTE", "Direção em que o Sol nasce"], ["COROA", "Adorno usado sobre a cabeça"],
-    ["OURO", "Metal precioso amarelo"], ["REDE", "Conjunto de fios entrelaçados"],
-    ["MUNDO", "O planeta e tudo que nele existe"], ["MURAL", "Pintura feita em uma parede"],
-    ["DOCE", "Alimento de sabor açucarado"], ["BARCO", "Embarcação pequena"],
-    ["NAVIO", "Embarcação de grande porte"], ["MOTOR", "Máquina que produz movimento"],
-    ["TREVO", "Planta associada à sorte"], ["LIMAO", "Fruta cítrica azeda"],
-    ["MELAO", "Fruta grande e doce"], ["CINTO", "Acessório usado na cintura"],
-    ["PULSO", "Região entre a mão e o antebraço"], ["CANTO", "Ato de cantar"],
-    ["BANCO", "Assento comprido ou instituição financeira"], ["BOLSA", "Objeto para carregar pertences"],
-    ["LAPIS", "Objeto usado para escrever e desenhar"], ["PAPEL", "Material usado para escrever"],
-    ["LINHA", "Traço comprido e estreito"], ["PONTO", "Pequena marca ou sinal"],
-    ["TINTA", "Substância usada para pintar"], ["FESTA", "Comemoração com convidados"],
-    ["DANCA", "Movimentos do corpo ao ritmo da música"], ["MUSICA", "Arte de organizar sons"],
-    ["PRATO", "Utensílio usado para servir comida"], ["GARFO", "Talher com pontas"],
-    ["COLHER", "Talher usado para líquidos"], ["FACA", "Utensílio com lâmina cortante"],
-    ["AMOR", "Sentimento profundo"], ["AMIGO", "Pessoa de quem se gosta"],
-    ["AGUA", "Líquido essencial à vida"], ["ASA", "Parte usada pelas aves para voar"],
-    ["AR", "Mistura de gases que respiramos"], ["ANEL", "Joia usada no dedo"],
-    ["ABELHA", "Inseto que produz mel"], ["ARTE", "Expressão criativa"],
-    ["ANJO", "Ser alado de tradição religiosa"], ["ACERTO", "Resposta correta"],
-    ["BOLA", "Objeto redondo usado em jogos"], ["BICO", "Parte da boca de uma ave"],
-    ["BEBE", "Criança muito pequena"], ["BRISA", "Vento leve"],
-    ["CAMA", "Móvel usado para dormir"], ["COPO", "Recipiente para beber"],
-    ["CEU", "Espaço acima da Terra"], ["CUBO", "Sólido de seis faces quadradas"],
-    ["DADO", "Cubo usado em jogos"], ["DEDO", "Parte da mão"],
-    ["DENTE", "Estrutura usada para mastigar"], ["DIA", "Período de luz solar"],
-    ["ECO", "Reflexão de um som"], ["ERVA", "Planta de caule macio"],
-    ["ESCOLA", "Lugar de aprender"], ["ESTADO", "Divisão de um país"],
-    ["FADA", "Ser mágico dos contos"], ["FOGO", "Chama que aquece"],
-    ["FRIO", "Temperatura baixa"], ["FITA", "Faixa de tecido ou papel"],
-    ["GEMA", "Parte amarela do ovo"], ["GELO", "Água congelada"],
-    ["GALO", "Ave que canta de manhã"], ["GOTA", "Pequena porção de líquido"],
-    ["HORA", "Unidade de tempo"], ["HINO", "Canção oficial"],
-    ["ILHA", "Terra cercada de água"], ["IMA", "Objeto que atrai ferro"],
-    ["IDEIA", "Pensamento ou plano"], ["IOIO", "Brinquedo que sobe e desce"],
-    ["JOGO", "Atividade com regras"], ["JARRA", "Recipiente com alça"],
-    ["JOIA", "Objeto precioso de adorno"], ["JUIZ", "Pessoa que julga"],
-    ["KIWI", "Fruta de casca marrom e polpa verde"], ["KART", "Veículo pequeno de corrida"],
-    ["LADO", "Uma das faces ou direções"], ["LEAO", "Grande felino de juba"],
-    ["LUZ", "Permite enxergar"], ["LOBO", "Canídeo selvagem"],
-    ["MAO", "Extremidade do braço"], ["MALA", "Bagagem de viagem"],
-    ["MEL", "Alimento doce produzido por abelhas"], ["MOEDA", "Peça de dinheiro"],
-    ["NOME", "Palavra que identifica"], ["NARIZ", "Órgão usado para cheirar"],
-    ["OVO", "Produzido por muitas aves"], ["OLHO", "Órgão da visão"],
-    ["ONDA", "Movimento do mar"], ["OSSO", "Parte do esqueleto"],
-    ["PIPA", "Brinquedo que voa com vento"], ["PEIXE", "Animal aquático"],
-    ["PE", "Extremidade inferior da perna"], ["PAZ", "Ausência de guerra"],
-    ["QUEIJO", "Alimento feito de leite"], ["QUADRO", "Objeto pendurado na parede"],
-    ["QUEDA", "Ato de cair"], ["QUENTE", "De temperatura elevada"],
-    ["RUA", "Via pública"], ["REI", "Soberano de um reino"],
-    ["RODA", "Peça circular de veículos"], ["RAIZ", "Parte subterrânea da planta"],
-    ["SALA", "Cômodo de estar"], ["SELO", "Pequena etiqueta postal"],
-    ["SINO", "Objeto que toca ao ser balançado"], ["SUCO", "Bebida de frutas"],
-    ["TETO", "Parte superior de um cômodo"], ["TREM", "Veículo que anda em trilhos"],
-    ["TATU", "Mamífero de carapaça"], ["TOCA", "Abrigo de animais"],
-    ["UVA", "Fruta em cachos"], ["URSO", "Mamífero grande e peludo"],
-    ["UNHA", "Estrutura na ponta do dedo"], ["UNIAO", "Ato de juntar"],
-    ["VIDA", "Existência de um ser"], ["VACA", "Fêmea do boi"],
-    ["VALE", "Região baixa entre elevações"], ["VELA", "Objeto de cera com pavio"],
-    ["WEB", "A rede mundial de páginas"], ["WIFI", "Conexão sem fio"],
-    ["XADREZ", "Jogo de tabuleiro com peças"], ["XALE", "Peça de tecido sobre os ombros"],
-    ["XICARA", "Recipiente para café"], ["XAROPE", "Líquido espesso e doce"],
-    ["YOGA", "Prática corporal e meditativa"], ["YAKISOBA", "Prato de macarrão com vegetais"],
-    ["ZEBRA", "Animal listrado"], ["ZERO", "Número que representa ausência"],
-    ["ZONA", "Região ou área"], ["ZINCO", "Elemento químico metálico"]
-]
+# Modos de tela
+enum Mode { MENU, DAILY, INFINITE }
+var mode: int = Mode.MENU
+var practice: bool = false # Diario de treino (nao conta no placar)
 
+# Modulos
+var board: BoardView
+var stats := StatsStore.new()
+var lang: String = "pt"
 
-var board: Dictionary = {}               # Vector2i -> MeshInstance3D
-var tile_state: Dictionary = {}          # Vector2i -> String
-var visual_nodes: Array[Node3D] = []
+# Estado do tabuleiro e das palavras
 var words: Array[Dictionary] = []
 var used: Dictionary = {}
-var chosen: int = -1
+var occupied_cache: Dictionary = {}
+var solved_index: Dictionary = {} # Vector2i -> Array[int] (palavras resolvidas na casa)
+var tile_state: Dictionary = {}
+var pickups: Dictionary = {}
+var generated_chunks: Dictionary = {}
+var pending_delays: Dictionary = {} # Vector2i -> [atraso, duracao] da proxima transicao
+var pending_destroy: Dictionary = {} # casas de palavras ja destruidas aguardando o golpe
+var fading_letters: Dictionary = {}
+var menu_actions: Dictionary = {} # indice da palavra -> acao do menu
+
+# Pontuacao e recursos
 var points: int = 0
 var coins: int = 0
 var crowns: int = 0
 var energy: int = ENERGY_MAX
 var combo: int = 0
-const HINTS_PER_LEVEL := 3
 var hints_remaining: int = HINTS_PER_LEVEL
-var regen: float = 0.0
 var elapsed: float = 0.0
-var enemy_cell := Vector2i(-100, -100)
-var enemy_node: MeshInstance3D
-var pickups: Dictionary = {}
-var game_over: bool = false
-var rng := RandomNumberGenerator.new()
-var camera: Camera3D
-var hud_top: PanelContainer
-var hud_bottom: PanelContainer
-var hud_keyboard: VBoxContainer
-var hud_menu_panel: PanelContainer
-var hud_menu_title: Label
-var hud_menu_subtitle: Label
-var hud_menu_hint: Label
-var hud_story_button: Button
-var hud_infinite_button: Button
-var ui: Control
-var score_label: Label
-var status_label: Label
-var time_label: Label
-var crown_label: Label
-var energy_label: Label
-var clue_label: Label
-var entry: LineEdit
-var message_label: Label
-var selected_info: Label
-var letter_slots: HBoxContainer
-var material_cache: Dictionary = {}
-var wave_origin: Vector2i = Vector2i.ZERO
-var wave_sequence: int = 0
-var wave_started_at: float = 0.0
-var tile_target_heights: Dictionary = {}
-var tile_visual_signatures: Dictionary = {}
-var tile_pedestals: Dictionary = {}
-var flash_cells: Dictionary = {}
-var flash_started_at: float = 0.0
-var word_fade_cells: Dictionary = {}
-var word_selection_wave: Dictionary = {} # Transicao lilas/dourado independente
-var direction_fade_cells: Dictionary = {}
-var direction_transition_cells: Dictionary = {}
-var direction_transition_order: Dictionary = {}
-var round_epoch: int = 0
-var last_expire_update: int = -1
-var last_hud_second: int = -1
+var stage_elapsed: float = 0.0
+var time_penalty_banked: int = 0
+var path_time: float = INFINITE_MAP_TIME
 var map_vision_moves: int = 0
-var path_time: float = STORY_MAP_TIME
-var menu_overlay: ColorRect
-var pause_overlay: ColorRect
-var pause_stats: Label
-var help_overlay: ColorRect
-var help_card_container: VBoxContainer
-var help_page_label: Label
-var help_index: int = 0
-var help_swipe_start: float = 0.0
-const HELP_PAGES := [
-    ["MODOS DE JOGO", "DIÁRIO: avance por 5 etapas contínuas, formando palavras até encontrar a saída. A cada transição, a última palavra permanece e o tabuleiro se expande. Coroas são opcionais e aumentam sua pontuação.\n\nINFINITO: forme palavras, crie cruzamentos e sobreviva pelo maior tempo possivel, acumulando pontos."],
-    ["COMO JOGAR", "Toque em qualquer letra da palavra atual para iniciar um novo caminho. Use as setas do teclado ou arraste o dedo para percorrer as letras dessa palavra. Somente a palavra mais recente pode gerar novas palavras. As setas ao lado da letra mudam o lado da nova palavra.\n\nA origem fica lilas, a letra escolhida e a nova palavra ficam creme. Os blocos sobem em ondas. Acertos piscam em verde; erros, em vermelho."],
-    ["TEMPO", "DIÁRIO: o relógio conta para cima. Voce nao perde por demorar, mas cada segundo reduz a pontuacao final. O item de tempo desconta 12 segundos.\n\nINFINITO: o relogio conta para baixo; quando acaba, a partida termina."],
-    ["ENERGIA", "Cada palavra confirmada consome 1 ponto de energia. Se a energia acabar, a partida termina.\n\nNo Diário, a capacidade cresce conforme a progressão (10 a 28). Ao avançar, você mantém a energia restante e recebe energia adicional. Cada energia restante no portal vale 25 pontos extras. No infinito, o limite e 10."],
-    ["COLECIONAVEIS E INIMIGOS", "COROAS: aparecem pelo tabuleiro, são opcionais e valem pontos; não há limite de coleta.\nENERGIA: recupera raios.\nRELÓGIO: reduz o tempo no Diário.\nVISAO: amplia a area visivel.\nMOEDAS: aumentam a pontuacao.\nDICAS: recuperam usos do botao DICA.\n\nNo penúltimo nível, inimigos aparecem no mapa desde o início e tornam o percurso mais perigoso."],
-    ["DICAS", "O botao DICA, ao lado da definicao, permite trocar a palavra sugerida para a letra e direcao escolhidas.\n\nNo Diário, você tem 3 trocas por etapa, renovadas ao avançar. No modo infinito, colete itens de dica para recuperar usos (ate 3). O botao exige alternativas validas."]
-]
-var mode_button: Button
-var typed_buffer: String = ""
-var camera_target: Vector3 = Vector3(0, 25, CAMERA_BACK_OFFSET)
-var visible_origin: Vector2i = Vector2i(999999, 999999)
-var visible_camera_position: Vector3 = Vector3(INF, INF, INF)
-var visible_camera_size: float = -1.0
-var visible_viewport_size: Vector2 = Vector2.ZERO
-var visible_radius_x: int = -1
-var visible_radius_y: int = -1
-var shared_tile_mesh: ArrayMesh
-var shared_skirt_mesh: ArrayMesh
-var game_font: FontVariation
-var pointer_start: Vector2 = Vector2.ZERO
-var pointer_cell: Vector2i = Vector2i.ZERO
-var pointer_down: bool = false
-var pointer_dragged: bool = false
-var pointer_pan: bool = false
+var game_over: bool = false
+var run_stats: Dictionary = {}
+var stage_records: Array[Dictionary] = []
+
+# Diario
 var level_mode: bool = false
-var exit_cell := Vector2i(0, -24)
-const LEVEL_SAFE_RADIUS := 35
-const CAMPAIGN_LEVELS := 5
-const LEVEL_HALO := 100
-const LEVEL_INTRO_SECONDS := 3.6
-const LEVEL_INTRO_HOLD_SECONDS := 1.0
+var level_number: int = 1
+var zones: Array[Dictionary] = [] # {center: Vector2i, radius: float}
+var exit_cell := Vector2i(999999, 999999)
+var level_route: Array[Vector2i] = []
+var fixed_branch_answers: Dictionary = {}
+var current_category: String = "GERAL"
+var daily_seed: String = ""
 var level_intro_remaining: float = 0.0
 var level_intro_start_size: float = 18.0
-var stage_wave_active: bool = false
-var stage_anchor_idle: bool = false # A ancora herdada fica lilas ate o jogador seleciona-la
-var stage_wave_remaining: float = 0.0
-var stage_open_tiles: Array[Dictionary] = []
-var stage_fall_tiles: Array[Dictionary] = [] # Blocos antigos que descem para o abismo
-var stage_wave_start_colors: Dictionary = {} # Aparencia exibida antes da transicao entre etapas
-var level_origin: Vector2i = Vector2i.ZERO
+var result_data: Dictionary = {}
 
-func _progression_level() -> int:
-    # Mantem os marcos de progressao dos niveis originais 1, 2, 5, 7 e 10.
-    var progression: Array[int] = [1, 2, 5, 7, 10]
-    return progression[clampi(level_number, 1, CAMPAIGN_LEVELS) - 1]
+# Infinito: palavra-alvo revelada por pergaminhos de dica
+var target_word: Dictionary = {}
+var target_fragments: int = 0
+var run_seed: int = 0
 
-func _level_half_size() -> int:
-    return 5 + _progression_level() - 1
+# Inimigos: {kind, cell, node, body, letter, charged, phase}
+var enemies: Array[Dictionary] = []
 
-func _level_black_margin() -> int:
-    # A borda escura aumenta junto com a progressao, sem alterar limites jogaveis.
-    return 2 + (level_number - 1) * 2
-
-func _level_outer_half_size() -> int:
-    return _level_half_size() + _level_black_margin()
-
-func _campaign_camera_base_size(wide: bool) -> float:
-    # Mantem o zoom normal fixo; a expansao ocorre na malha escura,
-    # sem reduzir visualmente a area jogavel a cada nivel.
-    return 17.0 if wide else 20.0
-
-func _campaign_intro_camera_size(wide: bool) -> float:
-    # Ajusta o enquadramento para caber somente a area jogavel.
-    var radius: float = float(_level_half_size())
-    var diameter: float = radius * 2.0 + 1.0
-    var board_width: float = diameter * GAP
-    var board_depth_projected: float = diameter * ROW_GAP * sin(deg_to_rad(69.0))
-    var viewport_size: Vector2 = get_viewport().get_visible_rect().size
-    var aspect: float = viewport_size.x / maxf(1.0, viewport_size.y)
-    var fit_size: float = maxf(board_depth_projected, board_width / maxf(0.5, aspect)) * 1.28
-    return maxf(_campaign_camera_base_size(wide), fit_size)
-
-func _inside_level(cell: Vector2i) -> bool:
-    if not level_mode:
-        return true
-    var radius: int = _level_half_size()
-    var relative: Vector2i = cell - level_origin
-    return absi(relative.x) <= radius and absi(relative.y) <= radius
-
-func _inside_level_halo(cell: Vector2i) -> bool:
-    if not level_mode:
-        return true
-    # A area preta acompanha exatamente a expansao da area jogavel,
-    # mantendo o raio adicional definido pela margem preta.
-    var radius: int = _level_outer_half_size() + LEVEL_HALO
-    var relative: Vector2i = cell - level_origin
-    return absi(relative.x) <= radius and absi(relative.y) <= radius
-
-# Uma tentativa não altera words, used nem o tabuleiro permanente.
+# Selecao e previa (nucleo da mecanica de ramificacao)
 var preview: Dictionary = {}
-var drafts: Dictionary = {}  # chave parent:anchor -> {text, dir}; permanece até CONFIRMAR
+var drafts: Dictionary = {}
 var preview_parent: int = -1
 var preview_anchor: int = -1
 var preview_dir := Vector2i.ZERO
 var preview_choices: Array[Dictionary] = []
 var preview_choice_index: int = 0
-var direction_left: Button
-var direction_right: Button
-var next_clue_button: Button
-var hint_count_label: Label
+var chosen: int = -1
+var last_solved_word: int = -1
+var preferred_branch_direction := Vector2i.ZERO
+var last_navigation_arrow := Vector2i.ZERO
+var typed_buffer: String = ""
 var input_syncing: bool = false
-var last_solved_word: int = -1  # palavra mais recente para navegação sem clique
-# Direção de ramificação e direção da última varredura de letras.
-var preferred_branch_direction: Vector2i = Vector2i.ZERO
-var last_navigation_arrow: Vector2i = Vector2i.ZERO
-# Acumulador de deslocamento para gestos contínuos, em qualquer casa da área 3D.
-var gesture_cursor: Vector2 = Vector2.ZERO
-var result_overlay: ColorRect
-var result_title: Label
-var result_stats: Label
-var result_action: Button
-var level_number: int = 1
-var run_points: int = 0
-var completed_levels: Array[Dictionary] = []
-var level_route: Array[Vector2i] = []
-var word_bank: Array[Dictionary] = []
-var words_by_initial: Dictionary = {}
-var current_category: String = "GERAL"
-var fixed_branch_answers: Dictionary = {}
-var camera_pan_offset: Vector2 = Vector2.ZERO
+var wave_origin := Vector2i.ZERO
+var wave_started_at: float = 0.0
+
+# Camera e visibilidade
+var camera: Camera3D
+var camera_target := Vector3(0, 25, CAMERA_BACK_OFFSET)
+var camera_pan_offset := Vector2.ZERO
 var camera_zoom_factor: float = 1.0
+var camera_size_override: float = -1.0
+var visible_origin := Vector2i(999999, 999999)
+var visible_radius := Vector2i(-1, -1)
+var visible_view_size := Vector2.ZERO
+var emerge_origin := Vector2i.ZERO
+var emerge_until: float = -1.0
+var transition_busy: bool = false
+var clock: float = 0.0
+var menu_idle_timer: float = 2.0
+
+# Gestos
+var pointer_start := Vector2.ZERO
+var pointer_cell := Vector2i.ZERO
+var pointer_down: bool = false
+var pointer_dragged: bool = false
+var panning_board: bool = false
+var pan_last_screen := Vector2.ZERO
+var gesture_cursor := Vector2.ZERO
 var active_touches: Dictionary = {}
 var pinch_last_distance: float = 0.0
 var suppress_touch_until_release: bool = false
-var panning_board: bool = false
-var pan_last_screen: Vector2 = Vector2.ZERO
 var hud_gesture_fade: bool = false
 var hud_restore_delay: float = 0.0
-const HUD_IDLE_ALPHA := 0.92
+const HUD_IDLE_ALPHA := 0.94
 const HUD_GESTURE_ALPHA := 0.10
 
+# Banco de palavras
+var word_bank: Array[Dictionary] = []
+var words_by_initial: Dictionary = {}
+var rng := RandomNumberGenerator.new()
+var game_font: FontVariation
+
+# Interface
+var ui: Control
+var hud_top: PanelContainer
+var hud_bottom: PanelContainer
+var hud_keyboard: VBoxContainer
+var header_buttons: HBoxContainer
+var restart_button: Button
+var menu_button: Button
+var time_label: Label
+var stage_label: Label
+var energy_label: Label
+var score_label: Label
+var clue_label: Label
+var next_clue_button: Button
+var hint_count_label: Label
+var target_panel: PanelContainer
+var target_label: Label
+var target_pips: HBoxContainer
+var confirm_button: Button
+var message_label: Label
+var entry: LineEdit
+var toast_label: Label
+var menu_ui: Control
+var menu_card_title: Label
+var menu_card_body: Label
+var menu_card_button: Button
+var menu_footer: Control
+var overlay_layer: CanvasLayer
+var dim: ColorRect
+var pause_panel: PanelContainer
+var pause_stats: Label
+var pause_warning: Label
+var result_panel: PanelContainer
+var result_box: VBoxContainer
+var result_peek_button: Button
+var tutorial_panel: PanelContainer
+var tutorial_scene: Control
+var tutorial_title: Label
+var tutorial_body: Label
+var tutorial_dots: HBoxContainer
+var tutorial_index: int = 0
+var tutorial_swipe_start: float = 0.0
+var tutorial_then: Callable = Callable()
+var stats_panel: PanelContainer
+var stats_box: VBoxContainer
+var countdown_labels: Array[Label] = []
+
+# =============================================================================
+# 2. INICIALIZACAO, IDIOMA E BANCO DE PALAVRAS
+# =============================================================================
 func _ready() -> void:
-    get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-    rng.randomize()
-    var chunky_font := FontVariation.new()
-    chunky_font.base_font = ThemeDB.fallback_font
-    chunky_font.variation_embolden = 1.0
-    game_font = chunky_font
-    _load_word_bank()
-    _make_world()
-    _make_ui()
-    get_viewport().size_changed.connect(_layout_hud)
-    _layout_hud()
-    _new_game()
-    _show_main_menu()
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	rng.randomize()
+	var chunky := FontVariation.new()
+	chunky.base_font = ThemeDB.fallback_font
+	chunky.variation_embolden = 1.0
+	game_font = chunky
+	stats.load_data()
+	var default_lang: String = "pt" if OS.get_locale_language() == "pt" else "en"
+	lang = String(stats.get_setting("lang", default_lang))
+	stats.resolve_abandoned("pt")
+	stats.resolve_abandoned("en")
+	_load_word_bank()
+	_make_world()
+	_make_ui()
+	get_viewport().size_changed.connect(_layout_hud)
+	_layout_hud()
+	_show_menu(false)
+
+func T(key: String) -> String:
+	return I18n.text(lang, key)
 
 func _load_word_bank() -> void:
-    word_bank.clear()
-    words_by_initial.clear()
-    var file := FileAccess.open("res://data/words.json", FileAccess.READ)
-    if file != null:
-        var parsed: Variant = JSON.parse_string(file.get_as_text())
-        if parsed is Dictionary and parsed.has("words") and parsed["words"] is Array:
-            for record in parsed["words"]:
-                if not record is Dictionary:
-                    continue
-                var answer: String = String(record.get("answer", "")).to_upper()
-                var clue: String = String(record.get("clue", "")).strip_edges()
-                if answer.length() < 2 or clue.is_empty():
-                    continue
-                # O banco de palavras traz variantes no plural marcadas com
-                # "(pl.)" na propria dica (ex.: "CASAS" / "Lugar onde
-                # moramos (pl.)"). Elas nao entram como candidatas de
-                # ramificacao — o jogador reclamou de respostas no plural
-                # aparecendo ao ramificar a partir da letra inicial.
-                if clue.to_lower().ends_with("(pl.)"):
-                    continue
-                var valid: bool = true
-                for letter in answer:
-                    if letter < "A" or letter > "Z":
-                        valid = false
-                        break
-                if not valid:
-                    continue
-                var item: Dictionary = {
-                    "answer": answer,
-                    "clue": clue,
-                    "category": String(record.get("category", "GERAL")),
-                    "difficulty": clampi(int(record.get("difficulty", 1)), 1, 3)
-                }
-                word_bank.append(item)
-    if word_bank.is_empty():
-        for pair in DICTIONARY:
-            word_bank.append({"answer": String(pair[0]), "clue": String(pair[1]), "category": "GERAL", "difficulty": 1})
-    for item in word_bank:
-        var initial: String = String(item["answer"]).substr(0, 1)
-        if not words_by_initial.has(initial):
-            words_by_initial[initial] = []
-        words_by_initial[initial].append(item)
-    print("Across Words: %d palavras carregadas" % word_bank.size())
+	word_bank.clear()
+	words_by_initial.clear()
+	var path: String = "res://data/words.json" if lang == "pt" else "res://data/words_en.json"
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file != null:
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		if parsed is Dictionary and parsed.has("words") and parsed["words"] is Array:
+			for record in parsed["words"]:
+				if not record is Dictionary:
+					continue
+				var answer: String = String(record.get("answer", "")).to_upper()
+				var clue: String = String(record.get("clue", "")).strip_edges()
+				if answer.length() < 2 or clue.is_empty():
+					continue
+				# Variantes no plural, marcadas com "(pl.)", nao sao candidatas.
+				if clue.to_lower().ends_with("(pl.)"):
+					continue
+				var valid: bool = true
+				for letter in answer:
+					if letter < "A" or letter > "Z":
+						valid = false
+						break
+				if not valid:
+					continue
+				word_bank.append({
+					"answer": answer, "clue": clue,
+					"category": String(record.get("category", "GERAL")),
+					"difficulty": clampi(int(record.get("difficulty", 1)), 1, 3)
+				})
+	for item in word_bank:
+		var initial: String = String(item["answer"]).substr(0, 1)
+		if not words_by_initial.has(initial):
+			words_by_initial[initial] = []
+		words_by_initial[initial].append(item)
+	print("Across Words: %d palavras (%s)" % [word_bank.size(), lang])
 
-func _word_difficulty_allowed(item: Dictionary) -> bool:
-    if not level_mode:
-        return true
-    var stage: int = _progression_level()
-    var allowed: int = 1 if stage <= 2 else (2 if stage <= 5 else 3)
-    var difficulty: int = int(item.get("difficulty", 1))
-    if stage >= 9:
-        return difficulty >= 2 and difficulty <= allowed
-    # O branch "stage >= 7" era identico a este fallback (nao mudava nenhum
-    # comportamento) e foi removido. Se a intencao original era dar um
-    # tratamento proprio as etapas 7-8, falta decidir essa regra.
-    return difficulty <= allowed
+func _set_language(new_lang: String) -> void:
+	if new_lang == lang:
+		return
+	lang = new_lang
+	stats.set_setting("lang", lang)
+	_load_word_bank()
+	_apply_ui_language()
+
+# =============================================================================
+# 3. REGIOES DO TABULEIRO E DIFICULDADE
+# =============================================================================
+# O Diario e formado por circulos ("zonas") feitos dos mesmos blocos. Cada
+# etapa abre um circulo maior centrado na palavra que alcancou a saida; os
+# circulos antigos permanecem e formam o rastro da partida.
+const STAGE_RADII := [6.5, 7.5, 9.5, 11.5, 13.5]
+const STAGE_PROGRESSION := [1, 2, 5, 7, 10]
+
+func _progression_level() -> int:
+	return int(STAGE_PROGRESSION[clampi(level_number, 1, CAMPAIGN_LEVELS) - 1])
+
+func _zone_contains(zone: Dictionary, cell: Vector2i) -> bool:
+	var c: Vector2i = zone["center"]
+	var r: float = float(zone["radius"])
+	var dx: float = float(cell.x - c.x)
+	var dy: float = float(cell.y - c.y)
+	return dx * dx + dy * dy <= r * r
+
+func _inside_level(cell: Vector2i) -> bool:
+	if not level_mode:
+		return true
+	for zone in zones:
+		if _zone_contains(zone, cell):
+			return true
+	return false
+
+func _current_zone() -> Dictionary:
+	return zones.back() if not zones.is_empty() else {"center": Vector2i.ZERO, "radius": 6.5}
+
+func _zone_cells(zone: Dictionary) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var c: Vector2i = zone["center"]
+	var r: int = ceili(float(zone["radius"]))
+	for y in range(c.y - r, c.y + r + 1):
+		for x in range(c.x - r, c.x + r + 1):
+			var cell := Vector2i(x, y)
+			if _zone_contains(zone, cell):
+				result.append(cell)
+	return result
+
+## Dificuldade maxima/minima permitida para uma nova palavra.
+## Diario: cresce com a etapa. Infinito: cresce com a distancia da origem.
+func _difficulty_window(anchor_cell: Vector2i) -> Vector2i:
+	if mode == Mode.DAILY:
+		var stage: int = _progression_level()
+		var allowed: int = 1 if stage <= 2 else (2 if stage <= 5 else 3)
+		return Vector2i(2 if stage >= 9 else 1, allowed)
+	if mode == Mode.INFINITE:
+		var d: int = absi(anchor_cell.x) + absi(anchor_cell.y)
+		if d < 10:
+			return Vector2i(1, 1)
+		if d < 22:
+			return Vector2i(1, 2)
+		if d < 36:
+			return Vector2i(1, 3)
+		return Vector2i(2, 3)
+	return Vector2i(1, 3)
 
 func _choose_start_word() -> Dictionary:
-    var pool: Array[Dictionary] = []
-    for item in word_bank:
-        var length: int = String(item["answer"]).length()
-        if length < 4 or length > 8 or not _word_difficulty_allowed(item):
-            continue
-        if level_mode and _progression_level() <= 2 and int(item["difficulty"]) != 1:
-            continue
-        if level_mode and _progression_level() >= 7 and int(item["difficulty"]) < 2:
-            continue
-        pool.append(item)
-    if pool.is_empty():
-        return word_bank[rng.randi_range(0, word_bank.size() - 1)]
-    return pool[rng.randi_range(0, pool.size() - 1)]
+	var pool: Array[Dictionary] = []
+	for item in word_bank:
+		var length: int = String(item["answer"]).length()
+		if length < 4 or length > 7 or int(item["difficulty"]) != 1:
+			continue
+		pool.append(item)
+	if pool.is_empty():
+		return word_bank[rng.randi_range(0, word_bank.size() - 1)]
+	return pool[rng.randi_range(0, pool.size() - 1)]
 
-func _material_cached(name: String, color: Color, glow: bool = false) -> StandardMaterial3D:
-    if material_cache.has(name):
-        return material_cache[name]
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = 0.75
-    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-    if glow:
-        mat.emission_enabled = true
-        mat.emission = color
-        mat.emission_energy_multiplier = 0.12
-    material_cache[name] = mat
-    return mat
-
-func _make_tile_animation_materials(tile: MeshInstance3D, top_color: Color, skirt_color: Color) -> Dictionary:
-    # Materiais independentes evitam alterar outros blocos que compartilham
-    # o cache; cada animacao cria estas tres copias apenas uma vez.
-    var top_source: StandardMaterial3D = tile.get_surface_override_material(0) as StandardMaterial3D
-    var edge_source: StandardMaterial3D = tile.get_surface_override_material(1) as StandardMaterial3D
-    var skirt_source: StandardMaterial3D = (tile.get_node("Skirt") as MeshInstance3D).material_override as StandardMaterial3D
-    if top_source == null:
-        top_source = _material_cached("tile_top_" + top_color.to_html(), top_color)
-    if edge_source == null:
-        edge_source = _material_cached("tile_edge_" + top_color.to_html(), top_color.darkened(0.22))
-    if skirt_source == null:
-        skirt_source = _material_cached("skirt_" + skirt_color.to_html(), skirt_color)
-    var top_material: StandardMaterial3D = top_source.duplicate() as StandardMaterial3D
-    var edge_material: StandardMaterial3D = edge_source.duplicate() as StandardMaterial3D
-    var skirt_material: StandardMaterial3D = skirt_source.duplicate() as StandardMaterial3D
-    tile.set_surface_override_material(0, top_material)
-    tile.set_surface_override_material(1, edge_material)
-    (tile.get_node("Skirt") as MeshInstance3D).material_override = skirt_material
-    return {"top": top_material, "edge": edge_material, "skirt": skirt_material}
-
-func _apply_tile_animation_materials(materials: Dictionary, top_color: Color, skirt_color: Color) -> void:
-    (materials["top"] as StandardMaterial3D).albedo_color = top_color
-    (materials["edge"] as StandardMaterial3D).albedo_color = top_color.darkened(0.22)
-    (materials["skirt"] as StandardMaterial3D).albedo_color = skirt_color
-
+# =============================================================================
+# 4. MUNDO, MENU-TABULEIRO E TRANSICOES EM ONDA
+# =============================================================================
 func _make_world() -> void:
-    var environment := WorldEnvironment.new()
-    var env := Environment.new()
-    env.background_mode = Environment.BG_COLOR
-    env.background_color = BG
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color.WHITE
-    env.ambient_light_energy = 0.68
-    environment.environment = env
-    add_child(environment)
-    # Superficie continua: os botoes ficam encaixados nela, como teclas de um teclado.
-    var keyboard_deck := MeshInstance3D.new()
-    var deck_mesh := BoxMesh.new()
-    deck_mesh.size = Vector3(10000.0, 0.18, 10000.0)
-    keyboard_deck.mesh = deck_mesh
-    keyboard_deck.position = Vector3(0.0, -0.40, 0.0)
-    keyboard_deck.material_override = _material_cached("keyboard_deck", Color("#252b3d"))
-    keyboard_deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(keyboard_deck)
-    var light := DirectionalLight3D.new()
-    light.rotation_degrees = Vector3(-55, 25, 15)
-    light.light_energy = 1.12
-    # Relevo aparente por iluminacao direcional; evita o custo de sombras dinamicas no celular.
-    add_child(light)
-    camera = Camera3D.new()
-    camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-    camera.size = 20.0
-    camera.position = Vector3(0, 25, CAMERA_BACK_OFFSET)
-    camera.rotation_degrees = Vector3(-69.0, 0, 0)
-    camera.current = true
-    add_child(camera)
-    # As malhas sao reutilizadas por todas as celulas (sem centenas de recursos unicos).
-    shared_tile_mesh = _make_rounded_tile_mesh(0.94, 1.00, 0.20, 0.105)
-    shared_skirt_mesh = _make_rounded_tile_mesh(0.88, 0.94, 0.32, 0.085)
-    # O topo usa a cor do estado; a base inferior tem uma tinta mais escura.
+	var environment := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = BG
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.68
+	environment.environment = env
+	add_child(environment)
+	# Superficie continua sob os blocos, como a base de um teclado.
+	var deck := MeshInstance3D.new()
+	var deck_mesh := PlaneMesh.new()
+	deck_mesh.size = Vector2(10000.0, 10000.0)
+	deck.mesh = deck_mesh
+	deck.position = Vector3(0.0, -0.31, 0.0)
+	var deck_material := StandardMaterial3D.new()
+	deck_material.albedo_color = DECK
+	deck_material.roughness = 0.75
+	deck.material_override = deck_material
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(deck)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-55, 25, 15)
+	light.light_energy = 1.12
+	add_child(light)
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 20.0
+	camera.position = camera_target
+	camera.rotation_degrees = Vector3(CAMERA_PITCH, 0, 0)
+	camera.current = true
+	add_child(camera)
+	board = BoardView.new()
+	add_child(board)
+	board.setup(game_font)
+	board.default_top = BASE
+	board.default_skirt = SIDE_EMPTY
 
-# Retangulo com quatro cantos de raio real e pequena borda chanfrada.
-# A malha e geometria 3D de verdade, e nao uma textura que simula arredondamento.
-func _rounded_outline(half_w: float, half_d: float, radius: float) -> Array[Vector2]:
-    var points: Array[Vector2] = []
-    var corners: Array[Vector2] = [
-        Vector2(half_w - radius, -half_d + radius),
-        Vector2(half_w - radius, half_d - radius),
-        Vector2(-half_w + radius, half_d - radius),
-        Vector2(-half_w + radius, -half_d + radius)
-    ]
-    for corner in range(4):
-        for segment in range(6):
-            var angle: float = -PI * 0.5 + float(corner) * PI * 0.5 + float(segment) * PI / 10.0
-            points.append(corners[corner] + Vector2(cos(angle), sin(angle)) * radius)
-    return points
+# Layouts do menu: cada botao e uma palavra cruzada no proprio tabuleiro.
+# Gerados por busca para que nenhuma letra encoste em outra palavra.
+const MENU_LAYOUTS := {
+	"pt": {"offset": Vector2i(4, 5), "words": [
+		["ACROSS", 2, 1, "H", "title"], ["WORDS", 5, 0, "V", "title"],
+		["ENGLISH", 0, 4, "H", "lang"], ["INFINITO", 1, 3, "V", "infinite"],
+		["DIARIO", 0, 6, "H", "daily"], ["TUTORIAL", 1, 9, "H", "tutorial"],
+		["PLACAR", 7, 5, "V", "stats"]]},
+	"en": {"offset": Vector2i(4, 6), "words": [
+		["ACROSS", 1, 1, "H", "title"], ["WORDS", 4, 0, "V", "title"],
+		["DAILY", 4, 3, "H", "daily"], ["STATS", 0, 4, "H", "stats"],
+		["TUTORIAL", 3, 4, "V", "tutorial"], ["PORTUGUES", 0, 6, "H", "lang"],
+		["ENDLESS", 0, 11, "H", "infinite"]]},
+}
 
-func _mesh_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, normal: Vector3) -> void:
-    st.set_normal(normal)
-    st.add_vertex(a)
-    st.set_normal(normal)
-    st.add_vertex(b)
-    st.set_normal(normal)
-    st.add_vertex(c)
+func _build_menu_words() -> void:
+	words.clear()
+	used.clear()
+	menu_actions.clear()
+	pickups.clear()
+	var layout: Dictionary = MENU_LAYOUTS[lang]
+	var offset: Vector2i = layout["offset"]
+	var daily_index: int = 0
+	for spec in layout["words"]:
+		var answer: String = String(spec[0])
+		var direction := Vector2i(1, 0) if String(spec[3]) == "H" else Vector2i(0, 1)
+		words.append({"answer": answer, "clue": "", "category": "MENU", "difficulty": 1,
+			"start": Vector2i(int(spec[1]), int(spec[2])) - offset, "dir": direction,
+			"state": "solved", "spawned": true})
+		menu_actions[words.size() - 1] = String(spec[4])
+		if String(spec[4]) == "daily":
+			daily_index = words.size() - 1
+	_rebuild_word_index()
+	# Itens decorativos espalhados pelo tabuleiro do menu.
+	var decor := {Vector2i(-4, -5): "crown", Vector2i(4, -3): "coin", Vector2i(-5, 4): "scroll", Vector2i(5, 6): "energy", Vector2i(-3, 7): "time"}
+	for cell in decor.keys():
+		if not occupied_cache.has(cell):
+			pickups[cell] = decor[cell]
+	last_solved_word = daily_index
+	preview_parent = -1
+	preview_anchor = -1
 
-func _make_rounded_tile_mesh(width: float, depth: float, height: float, radius: float) -> ArrayMesh:
-    # Duas superficies: topo limpo e laterais mais escuras, como uma tecla moldada.
-    var top_st := SurfaceTool.new()
-    var side_st := SurfaceTool.new()
-    top_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    side_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var outer: Array[Vector2] = _rounded_outline(width * 0.5, depth * 0.5, radius)
-    var inset: float = 0.025
-    var inner: Array[Vector2] = _rounded_outline(width * 0.5 - inset, depth * 0.5 - inset, radius - inset)
-    var top_y: float = height * 0.5
-    var edge_y: float = top_y - 0.03
-    var bottom_y: float = -height * 0.5
-    for i in range(outer.size()):
-        var j: int = (i + 1) % outer.size()
-        var a: Vector2 = outer[i]
-        var b: Vector2 = outer[j]
-        var ia: Vector2 = inner[i]
-        var ib: Vector2 = inner[j]
-        _mesh_triangle(top_st, Vector3(0.0, top_y, 0.0), Vector3(ib.x, top_y, ib.y), Vector3(ia.x, top_y, ia.y), Vector3.UP)
-        var tangent: Vector2 = b - a
-        var side_normal := Vector3(tangent.y, 0.0, -tangent.x).normalized()
-        var bevel_normal := (Vector3.UP + side_normal * 0.50).normalized()
-        _mesh_triangle(top_st, Vector3(ia.x, top_y, ia.y), Vector3(ib.x, top_y, ib.y), Vector3(a.x, edge_y, a.y), bevel_normal)
-        _mesh_triangle(top_st, Vector3(a.x, edge_y, a.y), Vector3(ib.x, top_y, ib.y), Vector3(b.x, edge_y, b.y), bevel_normal)
-        _mesh_triangle(side_st, Vector3(a.x, edge_y, a.y), Vector3(b.x, edge_y, b.y), Vector3(a.x, bottom_y, a.y), side_normal)
-        _mesh_triangle(side_st, Vector3(a.x, bottom_y, a.y), Vector3(b.x, edge_y, b.y), Vector3(b.x, bottom_y, b.y), side_normal)
-    var mesh := ArrayMesh.new()
-    top_st.commit(mesh)
-    side_st.commit(mesh)
-    return mesh
+func _show_menu(animated: bool = true) -> void:
+	if transition_busy:
+		return
+	var origin: Vector2i = _cells(words[last_solved_word])[0] if animated and last_solved_word >= 0 and last_solved_word < words.size() else Vector2i.ZERO
+	_hide_overlays()
+	_run_transition(origin, func() -> void:
+		mode = Mode.MENU
+		level_mode = false
+		practice = false
+		game_over = false
+		zones.clear()
+		_clear_enemies()
+		_reset_selection_state()
+		_build_menu_words()
+		_spawn_enemy_at("seeker", _free_menu_cell(Vector2i(4, -2)), true)
+		camera_zoom_factor = 1.0
+		camera_pan_offset = Vector2.ZERO
+		camera_target = _camera_for_cell(Vector2i(0, 0))
+		camera_size_override = _menu_camera_size()
+		_set_hud_visible(false)
+		menu_ui.visible = true
+		_select_anchor(last_solved_word, 0)
+		_update_menu_card()
+		menu_idle_timer = 2.5
+	, animated)
 
-func _panel_style(fill: Color, edge: Color) -> StyleBoxFlat:
-    var style := StyleBoxFlat.new()
-    style.bg_color = fill
-    style.border_color = edge
-    style.set_border_width_all(2)
-    style.set_corner_radius_all(22)
-    style.content_margin_left = 16
-    style.content_margin_right = 16
-    style.content_margin_top = 10
-    style.content_margin_bottom = 10
-    return style
+func _menu_camera_size() -> float:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = view.x / maxf(1.0, view.y)
+	var needed_w: float = 12.5 * GAP
+	var needed_h: float = 17.0 * ROW_GAP * sin(deg_to_rad(-CAMERA_PITCH))
+	return clampf(maxf(needed_h, needed_w / maxf(0.3, aspect)), 15.0, 26.0)
 
-func _make_label(text_value: String, size: int = 23) -> Label:
-    var label := Label.new()
-    label.text = text_value
-    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size", size)
-    label.add_theme_color_override("font_color", Color("#e9eafa"))
-    return label
+func _free_menu_cell(preferred: Vector2i) -> Vector2i:
+	for radius in range(0, 6):
+		for dy in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				var cell: Vector2i = preferred + Vector2i(dx, dy)
+				if not occupied_cache.has(cell) and not pickups.has(cell):
+					return cell
+	return preferred
 
-func _make_hud_icon(path: String, icon_size: float) -> TextureRect:
-    var icon := TextureRect.new()
-    icon.texture = load(path) as Texture2D
-    icon.custom_minimum_size = Vector2(icon_size, icon_size)
-    icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    return icon
+func _menu_action_for(index: int) -> String:
+	return String(menu_actions.get(index, ""))
 
-func _layout_hud() -> void:
-    if not is_instance_valid(hud_top) or not is_instance_valid(hud_bottom):
-        return
-    var screen: Vector2 = get_viewport().get_visible_rect().size
-    if screen.x < 1.0 or screen.y < 1.0:
-        return
-    var wide: bool = screen.x > screen.y
-    var compact: bool = screen.x < 660.0
-    hud_top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-    hud_top.offset_left = 0.0
-    hud_top.offset_right = 0.0
-    hud_top.offset_top = 0.0
-    hud_top.offset_bottom = 112.0 if wide else 145.0
+func _update_menu_card() -> void:
+	if mode != Mode.MENU or not is_instance_valid(menu_card_title):
+		return
+	var action: String = _menu_action_for(last_solved_word)
+	var title: String = String(words[last_solved_word]["answer"]) if last_solved_word >= 0 and last_solved_word < words.size() else ""
+	var body: String = ""
+	var button_text: String = T("menu_open")
+	match action:
+		"daily":
+			title = T("menu_daily_title") % StatsStore.puzzle_number()
+			if stats.played_today(lang):
+				var last: Dictionary = stats.daily(lang)["last_result"]
+				body = T("menu_daily_done") % [int(last.get("stage", 1)), CAMPAIGN_LEVELS, int(last.get("score", 0)), _format_clock(StatsStore.seconds_to_next_day())]
+				button_text = T("menu_see_result")
+			else:
+				body = T("menu_daily_body")
+				button_text = T("menu_play")
+		"infinite":
+			title = T("menu_infinite_title")
+			body = T("menu_infinite_body") % stats.infinite(lang)["best_score"]
+			button_text = T("menu_play")
+		"tutorial":
+			title = T("menu_tutorial_title")
+			body = T("menu_tutorial_body")
+		"stats":
+			title = T("menu_stats_title")
+			body = T("menu_stats_body")
+		"lang":
+			title = T("menu_lang_title")
+			body = T("menu_lang_body")
+			button_text = T("menu_lang_button")
+		_:
+			title = "ACROSS WORDS"
+			body = T("menu_title_body")
+			button_text = T("menu_shake")
+	menu_card_title.text = title
+	menu_card_body.text = body
+	menu_card_button.text = button_text
 
-    # Teclado centralizado, com largura maxima (como no Termo).
-    # Nao estica as teclas ate as bordas de monitores ultrawide.
-    var keyboard_width: float = minf(screen.x - 12.0, 900.0 if wide else 720.0)
-    hud_bottom.anchor_left = 0.5
-    hud_bottom.anchor_right = 0.5
-    hud_bottom.anchor_top = 1.0
-    hud_bottom.anchor_bottom = 1.0
-    hud_bottom.offset_left = -keyboard_width * 0.5
-    hud_bottom.offset_right = keyboard_width * 0.5
-    hud_bottom.offset_top = -310.0 if wide else -330.0
-    hud_bottom.offset_bottom = 0.0
+func _activate_menu_word(index: int) -> void:
+	if transition_busy or index < 0 or index >= words.size():
+		return
+	var cells: Array[Vector2i] = _cells(words[index])
+	for i in range(cells.size()):
+		board.flash(cells[i], SUCCESS, float(i) * 0.03, WORD_FLASH_DURATION)
+		board.ripple(cells[i], float(i) * 0.03, 0.08)
+	var action: String = _menu_action_for(index)
+	_analytics_event("menu_select", {"action": action})
+	var timer := get_tree().create_timer(0.32)
+	timer.timeout.connect(func() -> void:
+		if mode != Mode.MENU:
+			return
+		match action:
+			"daily":
+				if stats.played_today(lang):
+					_show_daily_stats_panel(true)
+				elif not bool(stats.get_setting("tutorial_seen", false)):
+					_show_tutorial(func() -> void: _start_daily(false))
+				else:
+					_start_daily(false)
+			"infinite":
+				if not bool(stats.get_setting("tutorial_seen", false)):
+					_show_tutorial(func() -> void: _start_infinite())
+				else:
+					_start_infinite()
+			"tutorial":
+				_show_tutorial()
+			"stats":
+				_show_daily_stats_panel(false)
+			"lang":
+				_switch_language_from_menu()
+			_:
+				board.ripple_area(cells[cells.size() / 2], 9, 0.16, 0.06)
+	)
 
-    var key_height: float = 48.0 if wide else 49.0
-    var key_font: int = 20 if wide else 21
-    for key_row in hud_keyboard.get_children():
-        for key_button in key_row.get_children():
-            if key_button is Button:
-                key_button.custom_minimum_size.y = key_height
-                key_button.add_theme_font_size_override("font_size", key_font)
+func _switch_language_from_menu() -> void:
+	var origin: Vector2i = _cells(words[last_solved_word])[0]
+	_run_transition(origin, func() -> void:
+		_set_language("en" if lang == "pt" else "pt")
+		_clear_enemies()
+		_reset_selection_state()
+		_build_menu_words()
+		_spawn_enemy_at("seeker", _free_menu_cell(Vector2i(4, -2)), true)
+		_select_anchor(last_solved_word, 0)
+		_update_menu_card()
+	)
 
-    if is_instance_valid(hud_menu_panel):
-        # Tamanho maior no computador, limitado pelo viewport para nao cortar no celular.
-        var menu_width: float = minf(screen.x - 28.0, 900.0 if wide else 590.0)
-        var menu_height: float = minf(screen.y - 28.0, 620.0 if wide else 530.0)
-        hud_menu_panel.custom_minimum_size = Vector2(menu_width, menu_height)
-        hud_menu_title.add_theme_font_size_override("font_size", 56 if wide else 40)
-        hud_menu_subtitle.add_theme_font_size_override("font_size", 28 if wide else 23)
-        hud_menu_hint.add_theme_font_size_override("font_size", 20 if wide else 17)
-        hud_story_button.custom_minimum_size.y = 92.0 if wide else 75.0
-        hud_infinite_button.custom_minimum_size.y = 92.0 if wide else 75.0
-        hud_story_button.add_theme_font_size_override("font_size", 25 if wide else 20)
-        hud_infinite_button.add_theme_font_size_override("font_size", 25 if wide else 20)
+## Transicao em onda: os blocos atuais afundam a partir de "origin" e o novo
+## tabuleiro emerge do abismo, bloco a bloco, a partir do novo centro.
+func _run_transition(origin: Vector2i, setup: Callable, animated: bool = true) -> void:
+	transition_busy = true
+	if animated:
+		board.clear_all(true, origin, 0.022)
+		fading_letters.clear()
+		var timer := get_tree().create_timer(0.55)
+		await timer.timeout
+	else:
+		board.clear_all(false)
+	setup.call()
+	emerge_origin = _emerge_center()
+	emerge_until = clock + 2.2
+	visible_origin = Vector2i(999999, 999999)
+	camera.position = camera_target + Vector3(camera_pan_offset.x, 0.0, camera_pan_offset.y)
+	_apply_camera_zoom()
+	_sync_visible_board(true)
+	_refresh_board()
+	transition_busy = false
 
-    _apply_camera_zoom()
-    visible_origin = Vector2i(999999, 999999)
-    _sync_visible_board(true)
+func _emerge_center() -> Vector2i:
+	if last_solved_word >= 0 and last_solved_word < words.size():
+		var cells: Array[Vector2i] = _cells(words[last_solved_word])
+		return cells[cells.size() / 2]
+	return Vector2i.ZERO
 
-func _make_ui() -> void:
-    var layer := CanvasLayer.new()
-    add_child(layer)
-    ui = Control.new()
-    ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var game_theme := Theme.new()
-    game_theme.default_font = game_font
-    game_theme.default_font_size = 20
-    ui.theme = game_theme
-    layer.add_child(ui)
+func _reset_selection_state() -> void:
+	preview.clear()
+	drafts.clear()
+	fixed_branch_answers.clear()
+	preview_parent = -1
+	preview_anchor = -1
+	preview_dir = Vector2i.ZERO
+	preview_choices.clear()
+	preview_choice_index = 0
+	chosen = -1
+	last_solved_word = -1
+	preferred_branch_direction = Vector2i.ZERO
+	last_navigation_arrow = Vector2i.ZERO
+	typed_buffer = ""
+	pending_delays.clear()
+	pending_destroy.clear()
+	fading_letters.clear()
+	tile_state.clear()
+	if is_instance_valid(entry):
+		_assign_entry("")
 
-    var top := PanelContainer.new()
-    hud_top = top
-    top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-    top.offset_bottom = 152.0
-    top.add_theme_stylebox_override("panel", _panel_style(Color(0.13, 0.17, 0.27, 0.22), Color(0.20, 0.25, 0.38, 0.28)))
-    ui.add_child(top)
-    var top_column := VBoxContainer.new()
-    top_column.add_theme_constant_override("separation", 3)
-    top.add_child(top_column)
-    var title := _make_label("ACROSS WORDS", 24)
-    top_column.add_child(title)
-    var indicators := HBoxContainer.new()
-    indicators.alignment = BoxContainer.ALIGNMENT_CENTER
-    indicators.add_theme_constant_override("separation", 10)
-    top_column.add_child(indicators)
-    time_label = _make_label("TEMPO 0:38", 19)
-    crown_label = _make_label("ETAPA 1/5", 19)
-    energy_label = _make_label("ENERGIA 10/10", 19)
-    var time_icon := _make_hud_icon("res://assets/icons/time.svg", 22)
-    time_icon.modulate = Color("#e9eafa")
-    indicators.add_child(time_icon)
-    indicators.add_child(time_label)
-    var crown_icon := _make_hud_icon("res://assets/icons/crown.svg", 22)
-    crown_icon.modulate = Color("#e9eafa")
-    indicators.add_child(crown_icon)
-    indicators.add_child(crown_label)
-    var energy_icon := _make_hud_icon("res://assets/icons/energy.svg", 22)
-    energy_icon.modulate = Color("#e9eafa")
-    indicators.add_child(energy_icon)
-    indicators.add_child(energy_label)
-    score_label = _make_label("PONTOS 0  |  0 MOEDAS  |  COMBO 0", 17)
-    top_column.add_child(score_label)
-    var clue_panel := PanelContainer.new()
-    clue_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.26, 0.31, 0.48, 0.38), Color(0.67, 0.72, 0.91, 0.45)))
-    top_column.add_child(clue_panel)
-    clue_label = _make_label("Resolva a palavra destacada para começar.", 22)
-    clue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    clue_label.custom_minimum_size.y = 45
-    clue_label.add_theme_color_override("font_color", Color("#fff1d8"))
-    var clue_row := HBoxContainer.new()
-    clue_panel.add_child(clue_row)
-    clue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    clue_row.add_child(clue_label)
-    next_clue_button = Button.new()
-    next_clue_button.custom_minimum_size = Vector2(44.0, 34.0)
-    next_clue_button.focus_mode = Control.FOCUS_NONE
-    next_clue_button.tooltip_text = "Trocar pista (3 por fase)"
-    next_clue_button.pressed.connect(_next_preview_clue)
-    var hint_content := HBoxContainer.new()
-    hint_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    hint_content.alignment = BoxContainer.ALIGNMENT_CENTER
-    hint_content.add_theme_constant_override("separation", 3)
-    hint_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var hint_icon := TextureRect.new()
-    hint_icon.texture = load("res://assets/icons/hint.svg") as Texture2D
-    hint_icon.custom_minimum_size = Vector2(12.0, 12.0)
-    hint_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    hint_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    hint_icon.modulate = Color("#e9eafa")
-    hint_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    hint_content.add_child(hint_icon)
-    hint_count_label = _make_label("3", 16)
-    hint_count_label.custom_minimum_size = Vector2(10.0, 0.0)
-    hint_content.add_child(hint_count_label)
-    next_clue_button.add_child(hint_content)
-    clue_row.add_child(next_clue_button)
+# =============================================================================
+# 5. INICIO DE PARTIDA E PLANEJAMENTO DAS ETAPAS
+# =============================================================================
+func _camera_for_cell(cell: Vector2i) -> Vector3:
+	return Vector3(float(cell.x) * GAP, 25.0, float(cell.y) * ROW_GAP + CAMERA_BACK_OFFSET)
 
-    var bottom := PanelContainer.new()
-    hud_bottom = bottom
-    bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-    bottom.offset_top = -430.0
-    bottom.add_theme_stylebox_override("panel", _panel_style(Color(0.13, 0.17, 0.27, 0.22), Color(0.20, 0.25, 0.38, 0.28)))
-    ui.add_child(bottom)
-    var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 3)
-    bottom.add_child(column)
-    selected_info = _make_label("TOQUE NUMA PALAVRA OU LETRA", 16)
-    selected_info.visible = false
-    column.add_child(selected_info)
-    entry = LineEdit.new()
-    entry.placeholder_text = "Entrada interna"
-    entry.virtual_keyboard_enabled = false
-    entry.max_length = 18
-    entry.alignment = HORIZONTAL_ALIGNMENT_CENTER
-    # Entrada interna: não é exibida como caixa de texto.
-    # No Android, o botão de teclado pode focá-la para abrir o teclado nativo.
-    entry.custom_minimum_size = Vector2(1, 1)
-    entry.modulate.a = 0.0
-    entry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-    entry.add_theme_font_size_override("font_size", 1)
-    entry.text_submitted.connect(func(_value: String): _submit())
-    entry.text_changed.connect(_on_entry_changed)
-    column.add_child(entry)
-    letter_slots = HBoxContainer.new()
-    letter_slots.alignment = BoxContainer.ALIGNMENT_CENTER
-    letter_slots.add_theme_constant_override("separation", 4)
-    letter_slots.visible = false
-    column.add_child(letter_slots)
-    var direction_row := HBoxContainer.new()
-    direction_row.add_theme_constant_override("separation", 8)
-    column.add_child(direction_row)
-    direction_left = Button.new()
-    direction_left.text = "↑ CIMA"
-    direction_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    direction_left.custom_minimum_size.y = 44
-    direction_left.pressed.connect(func(): _set_preview_direction(-1))
-    direction_row.add_child(direction_left)
-    direction_right = Button.new()
-    direction_right.text = "↓ BAIXO"
-    direction_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    direction_right.custom_minimum_size.y = 44
-    direction_right.pressed.connect(func(): _set_preview_direction(1))
-    direction_row.add_child(direction_right)
-    if preview_parent >= 0 and preview_parent < words.size():
-        var source: Dictionary = words[preview_parent]
-        var source_name: String = String(source["answer"])
-        selected_info.text = "ORIGEM: %s  ·  LETRA %d/%d" % [source_name, preview_anchor + 1, source_name.length()]
-    direction_left.visible = false
-    direction_right.visible = false
-    var actions := HBoxContainer.new()
-    actions.add_theme_constant_override("separation", 12)
-    column.add_child(actions)
-    var confirm := Button.new()
-    confirm.text = "CONFIRMAR"
-    confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    confirm.custom_minimum_size.y = 42
-    confirm.add_theme_font_size_override("font_size", 22)
-    confirm.pressed.connect(_submit)
-    actions.add_child(confirm)
-    message_label = _make_label("", 17)
-    message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    message_label.custom_minimum_size.y = 20
-    column.add_child(message_label)
-    # Teclado integrado à HUD: sempre visível durante a partida.
-    var keyboard := VBoxContainer.new()
-    hud_keyboard = keyboard
-    keyboard.add_theme_constant_override("separation", 4)
-    column.add_child(keyboard)
-    _add_keyboard_row(keyboard, "QWERTYUIOP")
-    _add_keyboard_row(keyboard, "ASDFGHJKL")
-    _add_keyboard_row(keyboard, "ZXCVBNM", true)
-    # Controles de sessao no topo, fora do teclado.
-    var header_buttons := HBoxContainer.new()
-    header_buttons.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-    header_buttons.offset_left = -215.0
-    header_buttons.offset_right = -8.0
-    header_buttons.offset_top = 8.0
-    header_buttons.offset_bottom = 44.0
-    header_buttons.add_theme_constant_override("separation", 6)
-    ui.add_child(header_buttons)
-    mode_button = Button.new()
-    mode_button.text = "MENU"
-    mode_button.focus_mode = Control.FOCUS_NONE
-    mode_button.custom_minimum_size = Vector2(92, 34)
-    mode_button.pressed.connect(_toggle_pause)
-    header_buttons.add_child(mode_button)
-    var restart := Button.new()
-    restart.text = "REINICIAR"
-    restart.focus_mode = Control.FOCUS_NONE
-    restart.custom_minimum_size = Vector2(106, 34)
-    restart.pressed.connect(_new_game)
-    header_buttons.add_child(restart)
-    status_label = _make_label("Arraste para selecionar", 14)
-    status_label.visible = false
+func _reset_run() -> void:
+	_clear_enemies()
+	_reset_selection_state()
+	words.clear()
+	used.clear()
+	pickups.clear()
+	generated_chunks.clear()
+	zones.clear()
+	stage_records.clear()
+	occupied_cache.clear()
+	solved_index.clear()
+	points = 0
+	coins = 0
+	crowns = 0
+	combo = 0
+	energy = ENERGY_MAX
+	hints_remaining = HINTS_PER_LEVEL
+	elapsed = 0.0
+	stage_elapsed = 0.0
+	time_penalty_banked = 0
+	path_time = INFINITE_MAP_TIME
+	map_vision_moves = 0
+	level_number = 1
+	exit_cell = Vector2i(999999, 999999)
+	target_word = {}
+	target_fragments = 0
+	game_over = false
+	result_data = {}
+	camera_zoom_factor = 1.0
+	camera_pan_offset = Vector2.ZERO
+	camera_size_override = -1.0
+	run_stats = {"words": 0, "crossings": 0, "crowns": 0, "coins": 0, "hints_used": 0,
+		"targets": 0, "destroyed": 0, "max_combo": 0, "letters": 0, "distance": 0, "errors": 0}
 
-    # Tela modal acima da HUD. Só é exibida no fim da partida.
-    var result_layer := CanvasLayer.new()
-    result_layer.layer = 10
-    add_child(result_layer)
-    result_overlay = ColorRect.new()
-    result_overlay.color = Color(0.07, 0.09, 0.15, 0.91)
-    result_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    result_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-    result_layer.add_child(result_overlay)
-    var result_center := CenterContainer.new()
-    result_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    result_overlay.add_child(result_center)
-    var result_panel := PanelContainer.new()
-    result_panel.custom_minimum_size = Vector2(560, 390)
-    result_panel.add_theme_stylebox_override("panel", _panel_style(Color("#252b40"), Color("#7886ad")))
-    result_center.add_child(result_panel)
-    var result_column := VBoxContainer.new()
-    result_column.add_theme_constant_override("separation", 22)
-    result_panel.add_child(result_column)
-    result_title = _make_label("FIM DE JOGO", 42)
-    result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    result_column.add_child(result_title)
-    result_stats = _make_label("", 25)
-    result_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    result_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    result_column.add_child(result_stats)
-    result_action = Button.new()
-    result_action.text = "JOGAR NOVAMENTE"
-    result_action.custom_minimum_size.y = 72
-    result_action.pressed.connect(_result_continue)
-    result_column.add_child(result_action)
-    var result_menu := Button.new()
-    result_menu.text = "VOLTAR AO MENU"
-    result_menu.custom_minimum_size.y = 56
-    result_menu.pressed.connect(_show_main_menu)
-    result_column.add_child(result_menu)
-    result_overlay.hide()
+func _place_start_word() -> void:
+	var initial: Dictionary = _choose_start_word()
+	current_category = String(initial["category"])
+	var answer: String = String(initial["answer"])
+	words.append({"answer": answer, "clue": String(initial["clue"]), "category": current_category,
+		"difficulty": int(initial["difficulty"]), "start": Vector2i(-int(answer.length() / 2), 0),
+		"dir": Vector2i(1, 0), "state": "solved", "spawned": false})
+	used[answer] = true
+	last_solved_word = 0
+	_rebuild_word_index()
 
-    # Menu inicial separado da HUD e da tela de resultado.
-    var menu_layer := CanvasLayer.new()
-    menu_layer.layer = 20
-    add_child(menu_layer)
-    menu_overlay = ColorRect.new()
-    menu_overlay.color = Color("#111522")
-    menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-    menu_layer.add_child(menu_overlay)
-    var menu_center := CenterContainer.new()
-    menu_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    menu_overlay.add_child(menu_center)
-    var menu_panel := PanelContainer.new()
-    hud_menu_panel = menu_panel
-    menu_panel.custom_minimum_size = Vector2(590, 540)
-    menu_panel.add_theme_stylebox_override("panel", _panel_style(Color("#252b40"), Color("#7886ad")))
-    menu_center.add_child(menu_panel)
-    var menu_col := VBoxContainer.new()
-    menu_col.add_theme_constant_override("separation", 22)
-    menu_panel.add_child(menu_col)
-    var menu_title := _make_label("ACROSS WORDS", 42)
-    hud_menu_title = menu_title
-    menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    menu_col.add_child(menu_title)
-    var subtitle := _make_label("Escolha sua aventura", 23)
-    hud_menu_subtitle = subtitle
-    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    menu_col.add_child(subtitle)
-    var story := Button.new()
-    hud_story_button = story
-    story.text = "DIÁRIO  ·  ENCONTRE A SAÍDA"
-    story.custom_minimum_size.y = 80
-    story.pressed.connect(func() -> void: _start_mode(true))
-    menu_col.add_child(story)
-    var infinite := Button.new()
-    hud_infinite_button = infinite
-    infinite.text = "INFINITO  ·  SOBREVIVA"
-    infinite.custom_minimum_size.y = 80
-    infinite.pressed.connect(func() -> void: _start_mode(false))
-    menu_col.add_child(infinite)
-    var how_button := Button.new()
-    how_button.text = "COMO JOGAR"
-    how_button.custom_minimum_size.y = 52
-    how_button.pressed.connect(_show_help)
-    menu_col.add_child(how_button)
-    var hint := _make_label("Diário: encontre a saída. Infinito: sobreviva ao relógio.", 18)
-    hud_menu_hint = hint
-    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    menu_col.add_child(hint)
-    # Rodape do menu: autoria a esquerda e redes sociais com e-mail abaixo, a direita.
-    var footer := HBoxContainer.new()
-    footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-    footer.offset_left = 18.0
-    footer.offset_right = -18.0
-    footer.offset_top = -82.0
-    footer.offset_bottom = -10.0
-    footer.add_theme_constant_override("separation", 8)
-    menu_overlay.add_child(footer)
-    var author := _make_label("criado por valus_suelo", 15)
-    author.add_theme_color_override("font_color", Color("#bfc8e8"))
-    author.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    author.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-    author.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    footer.add_child(author)
+func _start_daily(practice_run: bool) -> void:
+	_hide_overlays()
+	var origin: Vector2i = _emerge_center()
+	_run_transition(origin, func() -> void:
+		mode = Mode.DAILY
+		level_mode = true
+		practice = practice_run
+		_reset_run()
+		daily_seed = "%s-%d" % [lang, StatsStore.local_day()] if not practice_run else "%s-p%d" % [lang, randi()]
+		rng.seed = hash(daily_seed + "-start")
+		_place_start_word()
+		zones.append({"center": Vector2i.ZERO, "radius": float(STAGE_RADII[0])})
+		_begin_stage()
+		energy = _energy_capacity()
+		_enter_game_ui()
+		camera_target = _camera_for_cell(Vector2i.ZERO)
+		level_intro_start_size = _zone_fit_size(_current_zone())
+		camera_size_override = level_intro_start_size
+		level_intro_remaining = LEVEL_INTRO_SECONDS
+		_select_anchor(0, 0)
+		_message(T("msg_daily_start") % String(words[0]["answer"]))
+		if not practice:
+			stats.mark_daily_started(lang, _daily_progress(false))
+		_analytics_event("game_start", {"level": 1, "practice": practice})
+	)
 
-    var contact_column := VBoxContainer.new()
-    contact_column.alignment = BoxContainer.ALIGNMENT_END
-    contact_column.add_theme_constant_override("separation", 2)
-    footer.add_child(contact_column)
+func _start_infinite() -> void:
+	_hide_overlays()
+	var origin: Vector2i = _emerge_center()
+	_run_transition(origin, func() -> void:
+		mode = Mode.INFINITE
+		level_mode = false
+		practice = false
+		_reset_run()
+		run_seed = randi()
+		rng.seed = run_seed
+		_place_start_word()
+		_pick_target_word()
+		_enter_game_ui()
+		camera_target = _camera_for_cell(Vector2i.ZERO)
+		_select_anchor(0, 0)
+		_message(T("msg_infinite_start") % String(words[0]["answer"]))
+		_analytics_event("game_start", {"level": 1})
+	)
 
-    var social_buttons := HBoxContainer.new()
-    social_buttons.alignment = BoxContainer.ALIGNMENT_END
-    social_buttons.add_theme_constant_override("separation", 8)
-    contact_column.add_child(social_buttons)
-    _menu_social_button(social_buttons, "X", "Twitter / X", "https://x.com/valus_suelo")
-    _menu_social_button(social_buttons, "◎", "Instagram", "https://www.instagram.com/sueloarts/")
+func _restart_current() -> void:
+	if transition_busy:
+		return
+	if mode == Mode.INFINITE:
+		_start_infinite()
+	elif mode == Mode.DAILY and practice:
+		_start_daily(true)
 
-    var email_address := _make_label("joao.valansuelo.abreu@gmail.com", 11)
-    email_address.add_theme_color_override("font_color", Color("#bfc8e8"))
-    email_address.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    email_address.size_flags_horizontal = Control.SIZE_SHRINK_END
-    contact_column.add_child(email_address)
-    _make_help_and_pause(menu_layer)
-
-func _menu_social_button(parent: HBoxContainer, symbol: String, service: String, url: String) -> void:
-    var button := Button.new()
-    button.text = symbol
-    button.tooltip_text = service
-    button.custom_minimum_size = Vector2(42, 42)
-    button.focus_mode = Control.FOCUS_NONE
-    button.add_theme_font_size_override("font_size", 21)
-    button.add_theme_color_override("font_color", Color("#f0ecff"))
-    button.add_theme_stylebox_override("normal", _panel_style(Color("#343b55"), Color("#7886ad")))
-    button.add_theme_stylebox_override("hover", _panel_style(Color("#4c587a"), Color("#a6b8e4")))
-    button.add_theme_stylebox_override("pressed", _panel_style(Color("#6b79a1"), Color("#d6c8e8")))
-    button.pressed.connect(func() -> void: OS.shell_open(url))
-    parent.add_child(button)
-
-func _add_keyboard_row(parent: VBoxContainer, letters: String, with_erase: bool = false) -> void:
-    var keys := HBoxContainer.new()
-    keys.alignment = BoxContainer.ALIGNMENT_CENTER
-    keys.add_theme_constant_override("separation", 4)
-    parent.add_child(keys)
-    for i in range(letters.length()):
-        var character: String = letters.substr(i, 1)
-        var key_button := Button.new()
-        key_button.text = character
-        key_button.focus_mode = Control.FOCUS_NONE
-        key_button.custom_minimum_size.y = 52
-        key_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        key_button.add_theme_font_size_override("font_size", 22)
-        key_button.add_theme_stylebox_override("normal", _panel_style(Color("#343b55"), Color("#667496")))
-        key_button.add_theme_stylebox_override("hover", _panel_style(Color("#4c587a"), Color("#a8b8df")))
-        key_button.add_theme_stylebox_override("pressed", _panel_style(Color("#6b79a1"), Color("#d6c8e8")))
-        key_button.pressed.connect(_type_character.bind(character))
-        keys.add_child(key_button)
-    if with_erase:
-        var erase_button := Button.new()
-        erase_button.text = "APAGAR"
-        erase_button.tooltip_text = "Apagar última letra"
-        erase_button.focus_mode = Control.FOCUS_NONE
-        erase_button.custom_minimum_size = Vector2(88, 43)
-        erase_button.add_theme_font_size_override("font_size", 24)
-        erase_button.pressed.connect(_erase_character)
-        keys.add_child(erase_button)
-
-func _make_help_and_pause(layer: CanvasLayer) -> void:
-    pause_overlay = ColorRect.new()
-    pause_overlay.color = Color(0.07, 0.09, 0.15, 0.95)
-    pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    pause_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-    layer.add_child(pause_overlay)
-    var center := CenterContainer.new()
-    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    pause_overlay.add_child(center)
-    var panel := PanelContainer.new()
-    panel.custom_minimum_size.x = 310
-    panel.add_theme_stylebox_override("panel", _panel_style(Color("#252b40"), Color("#7886ad")))
-    center.add_child(panel)
-    var content := VBoxContainer.new()
-    content.add_theme_constant_override("separation", 15)
-    panel.add_child(content)
-    content.add_child(_make_label("JOGO PAUSADO", 30))
-    pause_stats = _make_label("", 19)
-    pause_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    content.add_child(pause_stats)
-    var resume := Button.new()
-    resume.text = "CONTINUAR"
-    resume.custom_minimum_size.y = 52
-    resume.pressed.connect(_close_pause)
-    content.add_child(resume)
-    var back := Button.new()
-    back.text = "VOLTAR AO MENU INICIAL"
-    back.custom_minimum_size.y = 52
-    back.pressed.connect(_pause_to_main_menu)
-    content.add_child(back)
-    pause_overlay.hide()
-
-    help_overlay = ColorRect.new()
-    help_overlay.color = Color("#111522")
-    help_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    help_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-    layer.add_child(help_overlay)
-    var help_center := CenterContainer.new()
-    help_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    help_overlay.add_child(help_center)
-    var help_panel := PanelContainer.new()
-    help_panel.custom_minimum_size.x = 300
-    help_panel.add_theme_stylebox_override("panel", _panel_style(Color("#252b40"), Color("#7886ad")))
-    help_center.add_child(help_panel)
-    var help_col := VBoxContainer.new()
-    help_col.add_theme_constant_override("separation", 9)
-    help_panel.add_child(help_col)
-    help_col.add_child(_make_label("COMO JOGAR", 30))
-    var card_panel := PanelContainer.new()
-    card_panel.custom_minimum_size = Vector2(310, 410)
-    card_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    card_panel.add_theme_stylebox_override("panel", _panel_style(Color("#353c53"), Color("#7886ad")))
-    help_col.add_child(card_panel)
-    help_card_container = VBoxContainer.new()
-    help_card_container.add_theme_constant_override("separation", 20)
-    help_card_container.gui_input.connect(_help_swipe_input)
-    card_panel.add_child(help_card_container)
-    var navigation := HBoxContainer.new()
-    navigation.alignment = BoxContainer.ALIGNMENT_CENTER
-    navigation.add_theme_constant_override("separation", 18)
-    help_col.add_child(navigation)
-    var previous := Button.new()
-    previous.text = "<"
-    previous.custom_minimum_size = Vector2(58, 48)
-    previous.pressed.connect(func() -> void: _change_help_page(-1))
-    navigation.add_child(previous)
-    help_page_label = _make_label("1 / 6", 20)
-    navigation.add_child(help_page_label)
-    var next := Button.new()
-    next.text = ">"
-    next.custom_minimum_size = Vector2(58, 48)
-    next.pressed.connect(func() -> void: _change_help_page(1))
-    navigation.add_child(next)
-    var close := Button.new()
-    close.text = "VOLTAR"
-    close.custom_minimum_size.y = 48
-    close.pressed.connect(func() -> void: help_overlay.hide())
-    help_col.add_child(close)
-    _render_help_page()
-    help_overlay.hide()
-
-func _render_help_page() -> void:
-    if not is_instance_valid(help_card_container):
-        return
-    for child in help_card_container.get_children():
-        child.queue_free()
-    var page: Array = HELP_PAGES[help_index]
-    var heading := _make_label(String(page[0]), 25)
-    heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    heading.mouse_filter = Control.MOUSE_FILTER_PASS
-    help_card_container.add_child(heading)
-    var body := _make_label(String(page[1]), 19)
-    body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    body.mouse_filter = Control.MOUSE_FILTER_PASS
-    help_card_container.add_child(body)
-    help_page_label.text = "%d / %d" % [help_index + 1, HELP_PAGES.size()]
-
-func _change_help_page(step: int) -> void:
-    help_index = posmod(help_index + step, HELP_PAGES.size())
-    _render_help_page()
-
-func _help_swipe_input(event: InputEvent) -> void:
-    if event is InputEventScreenTouch:
-        if event.pressed:
-            help_swipe_start = event.position.x
-        elif absf(event.position.x - help_swipe_start) > 45.0:
-            _change_help_page(-1 if event.position.x < help_swipe_start else 1)
-    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        if event.pressed:
-            help_swipe_start = event.position.x
-        elif absf(event.position.x - help_swipe_start) > 45.0:
-            _change_help_page(-1 if event.position.x < help_swipe_start else 1)
-
-func _show_help() -> void:
-    help_index = 0
-    _render_help_page()
-    help_overlay.show()
-
-func _toggle_pause() -> void:
-    if game_over or menu_overlay.visible:
-        return
-    if pause_overlay.visible:
-        _close_pause()
-        return
-    pause_stats.text = "Modo: %s\nFase: %d\nPontos: %d  |  Moedas: %d\nPalavras: %d  |  Cruzamentos: %d\nCoroas: %d  |  Energia: %d/%d\nTempo: %d:%02d  |  Dicas: %d\nFases concluidas: %d" % ["Diário" if level_mode else "Infinito", level_number, points, coins, _solved_count(), combo, crowns, energy, _energy_capacity(), int(elapsed) / 60, int(elapsed) % 60, hints_remaining, completed_levels.size()]
-    pause_overlay.show()
-    if is_instance_valid(entry):
-        entry.release_focus()
-
-func _close_pause() -> void:
-    pause_overlay.hide()
-
-func _pause_to_main_menu() -> void:
-    _analytics_event("game_abandon", {"level": level_number, "elapsed_seconds": int(elapsed), "score": points})
-    pause_overlay.hide()
-    _show_main_menu()
-
-func _show_main_menu() -> void:
-    game_over = true
-    if is_instance_valid(result_overlay):
-        result_overlay.hide()
-    if is_instance_valid(pause_overlay):
-        pause_overlay.hide()
-    if is_instance_valid(help_overlay):
-        help_overlay.hide()
-    if is_instance_valid(menu_overlay):
-        menu_overlay.show()
-    if is_instance_valid(entry):
-        entry.release_focus()
-
-func _analytics_event(event_name: String, properties: Dictionary = {}) -> void:
-    if not OS.has_feature("web"):
-        return
-    # Dados agregados do jogo; nunca envia palavras digitadas ou dados pessoais.
-    var payload: Dictionary = properties.duplicate()
-    payload["game_mode"] = "campaign" if level_mode else "infinite"
-    var name_json: String = JSON.stringify(event_name)
-    var data_json: String = JSON.stringify(payload)
-    JavaScriptBridge.eval("if (typeof window.awTrack === 'function') window.awTrack(" + name_json + ", " + data_json + ");", true)
-
-func _start_mode(story: bool) -> void:
-    level_mode = story
-    level_number = 1
-    run_points = 0
-    completed_levels.clear()
-    _new_game()
-    menu_overlay.hide()
-    _analytics_event("game_start", {"level": level_number})
-    _message("DIÁRIO: encontre a saída!" if story else "INFINITO: sobreviva e acumule pontos!")
-
-func _run_summary() -> String:
-    var summary: String = "Fases concluídas: %d  |  Pontos totais: %d" % [completed_levels.size(), run_points + points]
-    if level_mode:
-        for record in completed_levels:
-            summary += "\nEtapa %d: %d coroas · %d pontos" % [record["level"], record["crowns"], record["points"]]
-    return summary
+func _enter_game_ui() -> void:
+	menu_ui.visible = false
+	_set_hud_visible(true)
+	restart_button.visible = mode == Mode.INFINITE or practice
+	target_panel.visible = mode == Mode.INFINITE
+	_update_target_slot()
+	_layout_hud()
 
 func _energy_capacity() -> int:
-    return ENERGY_MAX + (_progression_level() - 1) * ENERGY_PER_LEVEL if level_mode else ENERGY_MAX
+	return ENERGY_MAX + (_progression_level() - 1) * ENERGY_PER_LEVEL if level_mode else ENERGY_MAX
 
-func _energy_finish_bonus() -> int:
-    return energy * ENERGY_FINISH_BONUS
+## Prepara a etapa atual do Diario: rota possivel, saida, coroas, recursos
+## e inimigos. Tudo e sorteado com semente do dia + etapa (igual para todos).
+func _begin_stage() -> void:
+	rng.seed = hash(daily_seed + "-stage-%d" % level_number)
+	crowns = 0
+	hints_remaining = HINTS_PER_LEVEL
+	stage_elapsed = 0.0
+	map_vision_moves = 0
+	for cell in pickups.keys():
+		pickups.erase(cell)
+	_plan_level()
+	_place_level_resources()
+	var progression: int = _progression_level()
+	var zone: Dictionary = _current_zone()
+	if progression >= 7:
+		_spawn_enemy_in_zone("seeker" if progression < 10 else "hunter", zone)
+		_spawn_enemy_in_zone("zigzag" if progression < 10 else "jumper", zone)
 
-func _show_result(victory: bool, reason: String) -> void:
-    if game_over and result_overlay.visible:
-        return
-    game_over = true
-    if victory and level_mode:
-        var time_penalty: int = int(elapsed) * (2 + _progression_level())
-        points = maxi(0, points + _energy_finish_bonus() - time_penalty)
-        completed_levels.append({"level": level_number, "crowns": crowns, "points": points})
-    _analytics_event("level_complete" if victory and level_mode else "game_end", {"level": level_number, "score": points, "elapsed_seconds": int(elapsed), "crowns": crowns, "energy_remaining": energy, "words_solved": _solved_count(), "victory": victory})
-    result_title.text = "FASE CONCLUÍDA!" if victory else "GAME OVER"
-    result_title.add_theme_color_override("font_color", Color("#f4d787") if victory else Color("#e97d9c"))
-    if level_mode:
-        result_stats.text = "%s\n\nCoroas coletadas: %d · Bônus: %d pontos\nEnergia restante: %d/%d · Bônus: %d pontos\nTempo: %d:%02d · Penalidade de tempo: %d pontos\n\n%s\n\nPalavras nesta fase: %d" % [reason, crowns, crowns * 500, energy, _energy_capacity(), _energy_finish_bonus(), int(elapsed) / 60, int(elapsed) % 60, int(elapsed) * (2 + _progression_level()), _run_summary(), _solved_count()]
-    else:
-        result_stats.text = "%s\n\nPontuação: %d\nPalavras: %d  ·  Combo: %d" % [reason, points, _solved_count(), combo]
-    result_action.text = ("RECOMEÇAR DIÁRIO" if level_number >= CAMPAIGN_LEVELS else "PRÓXIMO NÍVEL") if victory and level_mode else ("NOVA PARTIDA" if not victory else "CONTINUAR")
-    result_overlay.show()
+func _stage_route_steps() -> int:
+	return [2, 2, 3, 4, 5][clampi(level_number, 1, CAMPAIGN_LEVELS) - 1]
 
-func _result_continue() -> void:
-    if result_title.text == "FASE CONCLUÍDA!":
-        run_points += points
-        level_number += 1
-        if level_number > CAMPAIGN_LEVELS:
-            level_number = 1
-            run_points = 0
-            completed_levels.clear()
-    else:
-        level_number = 1
-        run_points = 0
-        completed_levels.clear()
-    _new_game()
-    _analytics_event("game_start" if not level_mode else "level_start", {"level": level_number})
+## Simula uma cadeia de ramificacoes validas a partir da palavra atual para
+## garantir que a saida seja alcancavel. A simulacao e desfeita; somente as
+## respostas usadas na rota ficam fixadas para aqueles ramos.
+func _plan_level() -> void:
+	level_route.clear()
+	var zone: Dictionary = _current_zone()
+	var center: Vector2i = zone["center"]
+	var radius: float = float(zone["radius"])
+	var base_count: int = words.size()
+	var start_index: int = last_solved_word
+	var start_cells: Array[Vector2i] = _cells(words[start_index])
+	var saved_words: Array[Dictionary] = []
+	for w in words:
+		saved_words.append(w.duplicate(true))
+	var saved_used: Dictionary = used.duplicate()
+	var best_route: Array[Vector2i] = []
+	var best_exit: Vector2i = start_cells.back()
+	var best_score: float = -1.0
+	var best_pins: Dictionary = {}
+	var steps: int = _stage_route_steps()
+	for attempt in range(28):
+		words.resize(base_count)
+		for i in range(base_count):
+			words[i] = saved_words[i].duplicate(true)
+		used = saved_used.duplicate()
+		_rebuild_word_index()
+		var occupied: Dictionary = occupied_cache.duplicate()
+		var route: Array[Vector2i] = []
+		var parent_idx: int = start_index
+		var pins: Dictionary = {}
+		for depth in range(steps):
+			var parent: Dictionary = words[parent_idx]
+			var parent_cells: Array[Vector2i] = _cells(parent)
+			var dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1)]
+			if Vector2i(parent["dir"]).x == 0:
+				dirs = [Vector2i(-1, 0), Vector2i(1, 0)]
+			var candidates: Array[Dictionary] = []
+			for anchor in range(parent_cells.size()):
+				if not _inside_level(parent_cells[anchor]):
+					continue
+				for direction in dirs:
+					for option in _possible_children(parent_idx, anchor, direction, occupied):
+						candidates.append({"word": option, "anchor": anchor, "direction": direction})
+			if candidates.is_empty():
+				break
+			var choice: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+			var selected: Dictionary = (choice["word"] as Dictionary).duplicate(true)
+			var chosen_dir: Vector2i = choice["direction"]
+			pins["%d:%d:%d:%d" % [parent_idx, int(choice["anchor"]), chosen_dir.x, chosen_dir.y]] = String(selected["answer"])
+			selected["state"] = "solved"
+			words.append(selected)
+			used[String(selected["answer"])] = true
+			parent_idx = words.size() - 1
+			var sel_cells: Array[Vector2i] = _cells(selected)
+			var sel_answer: String = String(selected["answer"])
+			for k in range(sel_cells.size()):
+				occupied[sel_cells[k]] = sel_answer[k]
+				if not route.has(sel_cells[k]):
+					route.append(sel_cells[k])
+		if words.size() > base_count:
+			for cell in _cells(words.back()):
+				if start_cells.has(cell) or not _zone_contains(zone, cell):
+					continue
+				var score: float = Vector2(cell - center).length() + float(absi(cell.x - start_cells[0].x) + absi(cell.y - start_cells[0].y)) * 0.15
+				if score > best_score:
+					best_score = score
+					best_exit = cell
+					best_route = route.duplicate()
+					best_pins = pins.duplicate()
+		if best_score >= radius * 0.8:
+			break
+	words.resize(base_count)
+	for i in range(base_count):
+		words[i] = saved_words[i]
+	used = saved_used
+	_rebuild_word_index()
+	fixed_branch_answers.merge(best_pins, true)
+	exit_cell = best_exit
+	level_route = best_route
+	if not _zone_contains(zone, exit_cell) or start_cells.has(exit_cell):
+		# Sem rota simulada: usa a casa livre mais distante do centro.
+		var far: float = -1.0
+		for cell in _zone_cells(zone):
+			if occupied_cache.has(cell):
+				continue
+			var d: float = Vector2(cell - center).length()
+			if d > far:
+				far = d
+				exit_cell = cell
+	# Coroas em casas alcancaveis da rota (nunca na saida nem na origem).
+	var candidates_cells: Array[Vector2i] = []
+	for cell in level_route:
+		if cell != exit_cell and not occupied_cache.has(cell) and _inside_level(cell):
+			candidates_cells.append(cell)
+	if candidates_cells.size() < 3:
+		for cell in _zone_cells(zone):
+			if cell != exit_cell and not occupied_cache.has(cell) and not candidates_cells.has(cell):
+				candidates_cells.append(cell)
+	_shuffle_with_rng(candidates_cells)
+	for i in range(mini(3, candidates_cells.size())):
+		pickups[candidates_cells[i]] = "crown"
 
-func _new_game() -> void:
-    level_origin = Vector2i.ZERO
-    stage_open_tiles.clear()
-    stage_wave_start_colors.clear()
-    stage_wave_active = false
-    stage_anchor_idle = false
-    for node in visual_nodes:
-        if is_instance_valid(node):
-            var visual_parent: Node = node.get_parent()
-            if visual_parent != null:
-                visual_parent.remove_child(node)
-            node.queue_free()
-    visual_nodes.clear()
-    if is_instance_valid(enemy_node): enemy_node.queue_free()
-    enemy_node = null
-    words.clear()
-    used.clear()
-    pickups.clear()
-    chosen = -1
-    last_solved_word = -1
-    preferred_branch_direction = Vector2i.ZERO
-    last_navigation_arrow = Vector2i.ZERO
-    if is_instance_valid(result_overlay):
-        result_overlay.hide()
-    preview.clear()
-    drafts.clear()
-    fixed_branch_answers.clear()
-    preview_parent = -1
-    preview_anchor = -1
-    preview_dir = Vector2i.ZERO
-    preview_choices.clear()
-    preview_choice_index = 0
-    points = 0
-    coins = 0
-    crowns = 0
-    energy = _energy_capacity()
-    combo = 0
-    hints_remaining = HINTS_PER_LEVEL
-    regen = 0.0
-    elapsed = 0.0
-    last_hud_second = -1
-    wave_started_at = 0.0
-    wave_origin = Vector2i.ZERO
-    tile_target_heights.clear()
-    tile_visual_signatures.clear()
-    flash_cells.clear()
-    word_fade_cells.clear()
-    direction_fade_cells.clear()
-    direction_transition_cells.clear()
-    round_epoch += 1
-    path_time = STORY_MAP_TIME if level_mode else INFINITE_MAP_TIME
-    map_vision_moves = 0
-    _layout_hud()
-    typed_buffer = ""
-    camera_pan_offset = Vector2.ZERO
-    camera_zoom_factor = 1.0
-    active_touches.clear()
-    pinch_last_distance = 0.0
-    suppress_touch_until_release = false
-    hud_gesture_fade = false
-    hud_restore_delay = 0.0
-    if is_instance_valid(hud_top):
-        hud_top.modulate.a = HUD_IDLE_ALPHA
-    if is_instance_valid(hud_bottom):
-        hud_bottom.modulate.a = HUD_IDLE_ALPHA
-    camera_target = Vector3(0, 25, CAMERA_BACK_OFFSET)
-    camera.position = camera_target
-    level_intro_remaining = 0.0
-    camera.size = 18.0
-    game_over = false
-    enemy_cell = Vector2i(-100, -100)
-    var initial: Dictionary = _choose_start_word()
-    current_category = String(initial["category"])
-    var first_answer: String = String(initial["answer"])
-    var first: Dictionary = {"answer": first_answer, "clue": String(initial["clue"]), "category": current_category, "difficulty": int(initial["difficulty"]), "start": Vector2i(-int(first_answer.length() / 2), 0), "dir": Vector2i(1, 0), "time": WORD_TIME, "state": "solved", "spawned": false}
-    words.append(first)
-    used[first_answer] = true
-    if level_mode:
-        _plan_level()
-        _place_campaign_objectives()
-    if not level_mode:
-        _spawn_pickup(Vector2i(4, -2), "coin")
-        _spawn_pickup(Vector2i(-4, 3), "energy")
-        _spawn_pickup(Vector2i(-5, -3), "vision")
-        _spawn_pickup(Vector2i(5, 3), "hint")
-    else:
-        _place_level_resources()
-        if _progression_level() >= 7:
-            _spawn_enemy()
-    if not level_mode:
-        _spawn_pickup(Vector2i(3, 4), "crown")
-    # A palavra inicial ja aparece resolvida nos dois modos.
-    # Seleciona automaticamente sua primeira letra para liberar as setas,
-    # as pistas de ramificacao e a digitacao sem clicar no tabuleiro.
-    _assign_entry("")
-    entry.release_focus()
-    _sync_visible_board(true)
-    last_navigation_arrow = Vector2i.ZERO
-    last_solved_word = 0
-    _focus_word(words[0])
-    if level_mode:
-        level_intro_remaining = LEVEL_INTRO_SECONDS
-        var wide_intro: bool = get_viewport().get_visible_rect().size.x > get_viewport().get_visible_rect().size.y
-        level_intro_start_size = _campaign_intro_camera_size(wide_intro)
-        camera.size = level_intro_start_size
-        camera.position = Vector3(0.0, 25.0, 0.0)
-        # Forca a criacao de tiles apos o zoom inicial: o cache anterior
-        # podia manter apenas a area do zoom normal e deixar o mapa incompleto.
-        _sync_visible_board(true)
-    _refresh_board()
-    _message("A palavra %s ja esta pronta. Toque em uma letra e escolha o lado pelos blocos vizinhos!" % first_answer)
-
-# Constrói uma rota possível sem revelar nem fixar as palavras no mapa.
-# A simulação é revertida; o jogador continua livre para escolher seus ramos.
-func _place_first_level_objectives() -> void:
-    # Tres coroas distintas em casas livres do quadrado 11x11.
-    # A saida fica na regiao de um canto, longe da palavra inicial.
-    var corners: Array[Vector2i] = [
-        Vector2i(-5, -5), Vector2i(-5, 5),
-        Vector2i(5, -5), Vector2i(5, 5)
-    ]
-    exit_cell = corners[rng.randi_range(0, corners.size() - 1)]
-    var occupied_start: Array[Vector2i] = _cells(words[0])
-    var available: Array[Vector2i] = []
-    for y in range(-5, 6):
-        for x in range(-5, 6):
-            var cell: Vector2i = Vector2i(x, y)
-            if cell == exit_cell or occupied_start.has(cell):
-                continue
-            available.append(cell)
-    available.shuffle()
-    for i in range(3):
-        _spawn_pickup(available[i], "crown")
-    level_route = occupied_start.duplicate()
-
-# Objetivos independentes do planejador de rotas: presentes em todas as fases.
-func _place_campaign_objectives() -> void:
-    # Remove coroas de uma simulacao anterior; nao interfere com outros itens.
-    for cell in pickups.keys():
-        if pickups[cell] == "crown":
-            pickups.erase(cell)
-    var radius: int = _level_half_size()
-    var start_cells: Array[Vector2i] = _cells(words[0])
-    var corners: Array[Vector2i] = [
-        level_origin + Vector2i(-radius, -radius), level_origin + Vector2i(radius, -radius),
-        level_origin + Vector2i(-radius, radius), level_origin + Vector2i(radius, radius)
-    ]
-    corners.shuffle()
-    var corner: Vector2i = corners[0]
-    var exit_options: Array[Vector2i] = []
-    var inset: int = 1 if _progression_level() <= 3 else 2
-    for dy in range(inset + 1):
-        for dx in range(inset + 1):
-            var relative_corner: Vector2i = corner - level_origin
-            var candidate: Vector2i = corner + Vector2i(-signi(relative_corner.x) * dx, -signi(relative_corner.y) * dy)
-            if not start_cells.has(candidate):
-                exit_options.append(candidate)
-    exit_cell = exit_options[rng.randi_range(0, exit_options.size() - 1)]
-    # Cada coroa ocupa uma regiao diferente e nao sobrepoe saida/origem.
-    var regions: Array[Vector2i] = corners.slice(1)
-    var occupied: Dictionary = {exit_cell: true}
-    for cell in start_cells:
-        occupied[cell] = true
-    for region in regions:
-        var candidates: Array[Vector2i] = []
-        for y in range(level_origin.y - radius, level_origin.y + radius + 1):
-            for x in range(level_origin.x - radius, level_origin.x + radius + 1):
-                var cell: Vector2i = Vector2i(x, y)
-                var relative_cell: Vector2i = cell - level_origin
-                var relative_region: Vector2i = region - level_origin
-                if occupied.has(cell):
-                    continue
-                if signi(relative_cell.x) != signi(relative_region.x) or signi(relative_cell.y) != signi(relative_region.y):
-                    continue
-                if absi(relative_cell.x) + absi(relative_cell.y) < 3 + _progression_level():
-                    continue
-                candidates.append(cell)
-        if candidates.is_empty():
-            continue
-        var chosen: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
-        _spawn_pickup(chosen, "crown")
-        occupied[chosen] = true
-    # Reserva para o caso de alguma regiao nao ter candidatos.
-    var fallback: Array[Vector2i] = []
-    for y in range(level_origin.y - radius, level_origin.y + radius + 1):
-        for x in range(level_origin.x - radius, level_origin.x + radius + 1):
-            var cell: Vector2i = Vector2i(x, y)
-            if not occupied.has(cell):
-                fallback.append(cell)
-    fallback.shuffle()
-    while pickups.size() < 3 and not fallback.is_empty():
-        var chosen: Vector2i = fallback.pop_back()
-        _spawn_pickup(chosen, "crown")
+func _shuffle_with_rng(list: Array) -> void:
+	for i in range(list.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Variant = list[i]
+		list[i] = list[j]
+		list[j] = tmp
 
 func _place_level_resources() -> void:
-    # Distribui recursos em casas diferentes das coroas, da saida e da origem.
-    var options: Array[Vector2i] = []
-    for y in range(level_origin.y - _level_half_size(), level_origin.y + _level_half_size() + 1):
-        for x in range(level_origin.x - _level_half_size(), level_origin.x + _level_half_size() + 1):
-            var cell: Vector2i = Vector2i(x, y)
-            if pickups.has(cell) or cell == exit_cell or _cells(words[0]).has(cell):
-                continue
-            var relative_cell: Vector2i = cell - level_origin
-            if absi(relative_cell.x) + absi(relative_cell.y) < 3 + _progression_level():
-                continue
-            options.append(cell)
-    options.shuffle()
-    var kinds: Array[String] = []
-    var stage: int = _progression_level()
-    if stage >= 3:
-        kinds.append("energy")
-    if stage >= 5:
-        kinds.append("time")
-    if stage >= 6:
-        kinds.append("vision")
-    if stage >= 9:
-        kinds.append("energy")
-    for kind in kinds:
-        if options.is_empty():
-            break
-        _spawn_pickup(options.pop_back(), kind)
+	var zone: Dictionary = _current_zone()
+	var center: Vector2i = zone["center"]
+	var options: Array[Vector2i] = []
+	for cell in _zone_cells(zone):
+		if pickups.has(cell) or cell == exit_cell or occupied_cache.has(cell):
+			continue
+		if absi(cell.x - center.x) + absi(cell.y - center.y) < 3:
+			continue
+		options.append(cell)
+	_shuffle_with_rng(options)
+	var kinds: Array[String] = []
+	var stage: int = _progression_level()
+	if stage >= 2:
+		kinds.append("coin")
+	if stage >= 3:
+		kinds.append("energy")
+	if stage >= 5:
+		kinds.append("time")
+	if stage >= 6:
+		kinds.append("vision")
+	if stage >= 9:
+		kinds.append("energy")
+	for kind in kinds:
+		if options.is_empty():
+			break
+		pickups[options.pop_back()] = kind
 
-func _plan_level() -> void:
-    level_route.clear()
-    if _progression_level() == 1:
-        _place_first_level_objectives()
-        return
-    if _progression_level() == 2:
-        # Tutorial: uma unica ramificacao, com saida e coroas perto da origem.
-        var first: Dictionary = words[0]
-        var possible: Array[Dictionary] = []
-        var directions: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1)]
-        for anchor in range(String(first["answer"]).length()):
-            for direction in directions:
-                var options: Array[Dictionary] = _possible_children(0, anchor, direction)
-                for option in options:
-                    var cells: Array[Vector2i] = _cells(option)
-                    if cells.size() >= (7 if _progression_level() == 1 else 8) and cells.size() <= (9 if _progression_level() == 1 else 10):
-                        possible.append({"word": option, "anchor": anchor, "direction": direction})
-        if not possible.is_empty():
-            var chosen_route: Dictionary = possible[rng.randi_range(0, possible.size() - 1)]
-            var route_word: Dictionary = chosen_route["word"]
-            var route_cells: Array[Vector2i] = _cells(route_word)
-            var route_direction: Vector2i = chosen_route["direction"]
-            var route_anchor: int = int(chosen_route["anchor"])
-            var route_key: String = "%d:%d:%d:%d" % [0, route_anchor, route_direction.x, route_direction.y]
-            fixed_branch_answers[route_key] = String(route_word["answer"])
-            level_route = _cells(first)
-            for cell in route_cells:
-                if not level_route.has(cell):
-                    level_route.append(cell)
-            exit_cell = route_cells.back()
-            # Espalha as coroas ao longo da rota, sem tres casas consecutivas.
-            # Fase 1: indices 1, 3 e 5; fase 2: 1, 4 e 6.
-            var crown_positions: Array[int] = [1, 3, 5] if _progression_level() == 1 else [1, 4, 6]
-            for crown_index in crown_positions:
-                _spawn_pickup(route_cells[crown_index], "crown")
-            return
-    _plan_advanced_level()
+func _zone_fit_size(zone: Dictionary) -> float:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = view.x / maxf(1.0, view.y)
+	var diameter: float = float(zone["radius"]) * 2.0 + 1.0
+	var width: float = diameter * GAP
+	var depth: float = diameter * ROW_GAP * sin(deg_to_rad(-CAMERA_PITCH))
+	return maxf(_normal_camera_size(), maxf(depth, width / maxf(0.5, aspect)) * 1.25)
 
-func _plan_advanced_level() -> void:
-    level_route.clear()
-    var first_word: Dictionary = words[0].duplicate(true)
-    var best_route: Array[Vector2i] = []
-    var best_exit: Vector2i = level_origin + Vector2i(0, -6)
-    var best_distance: int = -1
-    var best_pins: Dictionary = {}
-    var stage: int = _progression_level()
-    var target_steps: int = mini(maxi(2, stage), 10)
-    for attempt in range(28):
-        words.resize(1)
-        words[0] = first_word.duplicate(true)
-        words[0]["state"] = "solved"
-        var route: Array[Vector2i] = _cells(words[0])
-        var parent_idx: int = 0
-        var trial_pins: Dictionary = {}
-        for depth in range(target_steps):
-            var parent: Dictionary = words[parent_idx]
-            var candidates: Array[Dictionary] = []
-            var parent_cells: Array[Vector2i] = _cells(parent)
-            var directions: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1)] if Vector2i(parent["dir"]).x != 0 else [Vector2i(-1, 0), Vector2i(1, 0)]
-            var occupied_this_depth: Dictionary = _occupied_letters()
-            for anchor in range(parent_cells.size()):
-                for direction in directions:
-                    for option in _possible_children(parent_idx, anchor, direction, occupied_this_depth):
-                        candidates.append({"word": option, "anchor": anchor, "direction": direction})
-            if candidates.is_empty():
-                break
-            var choice: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
-            var selected: Dictionary = choice["word"]
-            selected = selected.duplicate(true)
-            var chosen_dir: Vector2i = choice["direction"]
-            var pin_key: String = "%d:%d:%d:%d" % [parent_idx, int(choice["anchor"]), chosen_dir.x, chosen_dir.y]
-            trial_pins[pin_key] = String(selected["answer"])
-            selected["state"] = "solved"
-            parent["spawned"] = true
-            words[parent_idx] = parent
-            words.append(selected)
-            parent_idx = words.size() - 1
-            for cell in _cells(selected):
-                if not route.has(cell):
-                    route.append(cell)
-        if words.size() > 1:
-            var start_cells: Array[Vector2i] = _cells(words[0])
-            for cell in _cells(words.back()):
-                if start_cells.has(cell):
-                    continue
-                var relative_cell: Vector2i = cell - level_origin
-                var distance: int = absi(relative_cell.x) + absi(relative_cell.y)
-                if _inside_level(cell) and distance > best_distance:
-                    best_distance = distance
-                    best_exit = cell
-                    best_route = route.duplicate()
-                    best_pins = trial_pins.duplicate()
-        if best_distance >= 4 + _progression_level() * 3:
-            break
-    words.resize(1)
-    words[0] = first_word
-    fixed_branch_answers.merge(best_pins, true)
-    exit_cell = best_exit
-    level_route = best_route
-    if level_route.is_empty():
-        level_route = _cells(first_word)
-    if not _inside_level(exit_cell):
-        for cell in level_route:
-            if _inside_level(cell) and not _cells(first_word).has(cell):
-                exit_cell = cell
-    # As coroas ficam em casas alcançáveis pela rota planejada.
-    var candidates: Array[Vector2i] = []
-    var initial_cells: Array[Vector2i] = _cells(first_word)
-    for cell in level_route:
-        if not initial_cells.has(cell) and cell != exit_cell:
-            candidates.append(cell)
-    if candidates.size() < 3:
-        for cell in level_route:
-            if cell != exit_cell and not candidates.has(cell):
-                candidates.append(cell)
-    candidates.shuffle()
-    if candidates.size() < 3:
-        for cell in _cells(first_word):
-            if cell != exit_cell and not candidates.has(cell):
-                candidates.append(cell)
-    for i in range(mini(3, candidates.size())):
-        _spawn_pickup(candidates[i], "crown")
+func _normal_camera_size() -> float:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	return 17.0 if view.x > view.y else 20.0
 
+# =============================================================================
+# 6. NUCLEO: CASAS, CANDIDATAS, SELECAO, PREVIA, DIGITACAO E CONFIRMACAO
+# =============================================================================
 func _cells(word: Dictionary) -> Array[Vector2i]:
-    var answer: String = String(word["answer"])
-    var start: Vector2i = word["start"]
-    var direction: Vector2i = word["dir"]
-    var signature: String = "%s|%d|%d|%d|%d" % [answer, start.x, start.y, direction.x, direction.y]
-    if word.get("_cells_cache_signature", "") == signature:
-        var cached: Variant = word.get("_cells_cache", null)
-        if cached is Array:
-            return cached
+	var answer: String = String(word["answer"])
+	var start: Vector2i = word["start"]
+	var direction: Vector2i = word["dir"]
+	var signature: String = "%s|%d|%d|%d|%d" % [answer, start.x, start.y, direction.x, direction.y]
+	if word.get("_sig", "") == signature:
+		return word["_cells"]
+	var result: Array[Vector2i] = []
+	for i in range(answer.length()):
+		result.append(start + direction * i)
+	word["_sig"] = signature
+	word["_cells"] = result
+	return result
 
-    var result: Array[Vector2i] = []
-    for i in range(answer.length()):
-        result.append(start + direction * i)
-    word["_cells_cache_signature"] = signature
-    word["_cells_cache"] = result
-    return result
-
-func _inside(_p: Vector2i) -> bool:
-    # O tabuleiro é logicamente infinito; só a região visível é desenhada.
-    return true
+## Indices auxiliares: letras ocupadas e palavras resolvidas por casa.
+## Recalculados somente quando a lista de palavras muda (nao por quadro).
+func _rebuild_word_index() -> void:
+	occupied_cache.clear()
+	solved_index.clear()
+	for i in range(words.size()):
+		var word: Dictionary = words[i]
+		var state: String = String(word["state"])
+		if state == "destroyed" or state == "expired":
+			continue
+		var cells: Array[Vector2i] = _cells(word)
+		var answer: String = word["answer"]
+		for k in range(cells.size()):
+			occupied_cache[cells[k]] = answer[k]
+			if state == "solved":
+				if not solved_index.has(cells[k]):
+					solved_index[cells[k]] = []
+				solved_index[cells[k]].append(i)
 
 func _occupied_letters() -> Dictionary:
-    var occupied: Dictionary = {}
-    for word in words:
-        if word["state"] == "destroyed" or word["state"] == "expired":
-            continue
-        var cells := _cells(word)
-        var answer: String = word["answer"]
-        for i in range(cells.size()):
-            occupied[cells[i]] = answer[i]
-    return occupied
+	return occupied_cache
 
-# Retorna os caminhos que usam precisamente a letra escolhida do pai.
-# Todas as opções válidas começam na letra selecionada, na direção escolhida.
+func _solved_words_at_cell(cell: Vector2i) -> Array[int]:
+	var result: Array[int] = []
+	for i in solved_index.get(cell, []):
+		result.append(int(i))
+	return result
+
+func _is_solved_cell(cell: Vector2i) -> bool:
+	return solved_index.has(cell)
+
+func _enemy_at(cell: Vector2i) -> bool:
+	for enemy in enemies:
+		if enemy["cell"] == cell and not bool(enemy.get("decor", false)):
+			return true
+	return false
+
+## Todas as palavras do banco que comecam na letra escolhida, seguem a direcao
+## dada e respeitam as letras ja existentes no tabuleiro.
 func _possible_children(index: int, anchor: int, direction: Vector2i, precomputed_occupied: Dictionary = {}) -> Array[Dictionary]:
-    var choices: Array[Dictionary] = []
-    if index < 0 or index >= words.size():
-        return choices
-    var parent: Dictionary = words[index]
-    if parent["state"] != "solved":
-        return choices
-    var parent_cells: Array[Vector2i] = _cells(parent)
-    if anchor < 0 or anchor >= parent_cells.size():
-        return choices
-    var parent_dir: Vector2i = parent["dir"]
-    if direction == Vector2i.ZERO or parent_dir.x * direction.x + parent_dir.y * direction.y != 0:
-        return choices
-    var crossing: Vector2i = parent_cells[anchor]
-    var parent_answer: String = parent["answer"]
-    # Chamadores em lote (como _plan_advanced_level) ja calculam isto uma vez
-    # por nivel de profundidade e reaproveitam para todas as combinacoes de
-    # ancora x direcao, evitando recalcular o mesmo dicionario repetidas vezes.
-    var occupied: Dictionary = precomputed_occupied if not precomputed_occupied.is_empty() else _occupied_letters()
-    # Impedimento por inimigo: não é permitido traçar uma palavra sobre ele.
-    if enemy_cell == crossing:
-        return choices
-    var initial_letter: String = parent_answer.substr(anchor, 1)
-    var source: Array = words_by_initial.get(initial_letter, [])
-    for item in source:
-        if not _word_difficulty_allowed(item):
-            continue
-        var answer: String = String(item["answer"])
-        if used.has(answer):
-            continue
-        var trial: Dictionary = {
-            "answer": answer, "clue": String(item["clue"]), "category": String(item["category"]), "difficulty": int(item["difficulty"]), "start": crossing,
-            "dir": direction, "time": WORD_TIME,
-            "state": "active", "spawned": false
-        }
-        var cells: Array[Vector2i] = _cells(trial)
-        var valid := true
-        var new_count := 0
-        for k in range(cells.size()):
-            var cell: Vector2i = cells[k]
-            if not _inside_level_halo(cell) or cell == enemy_cell:
-                valid = false
-                break
-            if occupied.has(cell):
-                if occupied[cell] != answer[k]:
-                    valid = false
-                    break
-            else:
-                new_count += 1
-        # Permite cruzamentos múltiplos e comprimentos curtos; não há limite de mapa.
-        if valid and new_count >= 1:
-            choices.append(trial)
-    # Sorteia alternativas validas: a ordem do JSON nao define a resposta.
-    # O tema da fase continua tendo uma preferencia leve.
-    choices.shuffle()
-    choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-        var a_theme: bool = String(a.get("category", "")) == current_category
-        var b_theme: bool = String(b.get("category", "")) == current_category
-        return a_theme and not b_theme)
-    return choices
+	var choices: Array[Dictionary] = []
+	if index < 0 or index >= words.size():
+		return choices
+	var parent: Dictionary = words[index]
+	if parent["state"] != "solved":
+		return choices
+	var parent_cells: Array[Vector2i] = _cells(parent)
+	if anchor < 0 or anchor >= parent_cells.size():
+		return choices
+	var parent_dir: Vector2i = parent["dir"]
+	if direction == Vector2i.ZERO or parent_dir.x * direction.x + parent_dir.y * direction.y != 0:
+		return choices
+	var crossing: Vector2i = parent_cells[anchor]
+	if _enemy_at(crossing):
+		return choices
+	var occupied: Dictionary = precomputed_occupied if not precomputed_occupied.is_empty() else occupied_cache
+	var window: Vector2i = _difficulty_window(crossing)
+	var initial_letter: String = String(parent["answer"]).substr(anchor, 1)
+	for item in words_by_initial.get(initial_letter, []):
+		var difficulty: int = int(item["difficulty"])
+		if difficulty < window.x or difficulty > window.y:
+			continue
+		var answer: String = String(item["answer"])
+		if used.has(answer):
+			continue
+		var valid := true
+		var new_count := 0
+		for k in range(answer.length()):
+			var cell: Vector2i = crossing + direction * k
+			if _enemy_at(cell):
+				valid = false
+				break
+			if occupied.has(cell):
+				if occupied[cell] != answer[k]:
+					valid = false
+					break
+			else:
+				new_count += 1
+		if valid and new_count >= 1:
+			choices.append({"answer": answer, "clue": String(item["clue"]), "category": String(item["category"]),
+				"difficulty": difficulty, "start": crossing, "dir": direction, "state": "active", "spawned": false})
+	# Ordem: tema atual primeiro; dentro dele, ordem sorteada. No Diario a
+	# ordem depende so da semente do dia, para todos verem as mesmas pistas.
+	var keys: Dictionary = {}
+	for choice in choices:
+		var answer: String = choice["answer"]
+		var noise: int = hash(daily_seed + answer) if mode == Mode.DAILY else rng.randi()
+		keys[answer] = (0 if String(choice["category"]) == current_category else 1) * 4294967296 + (noise & 0xFFFFFFFF)
+	choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(keys[a["answer"]]) < int(keys[b["answer"]]))
+	return choices
 
-# Cada letra de origem guarda SEU rascunho; direção não cria outro rascunho.
-# Ex.: ABELHA à direita e à esquerda são o mesmo texto, apenas as coordenadas mudam.
+# --- Rascunhos: cada letra de origem guarda seu texto; a direcao nao cria outro.
 func _draft_key(parent_idx: int, anchor: int) -> String:
-    return "%d:%d" % [parent_idx, anchor]
+	return "%d:%d" % [parent_idx, anchor]
 
 func _anchor_letter(parent_idx: int, anchor: int) -> String:
-    if parent_idx < 0 or parent_idx >= words.size():
-        return ""
-    var answer: String = words[parent_idx]["answer"]
-    if anchor < 0 or anchor >= answer.length():
-        return ""
-    return answer.substr(anchor, 1)
+	if parent_idx < 0 or parent_idx >= words.size():
+		return ""
+	var answer: String = words[parent_idx]["answer"]
+	if anchor < 0 or anchor >= answer.length():
+		return ""
+	return answer.substr(anchor, 1)
 
 func _save_preview_draft() -> void:
-    if preview_parent < 0 or preview_anchor < 0:
-        return
-    var key: String = _draft_key(preview_parent, preview_anchor)
-    var value: String = entry.text.strip_edges().to_upper()
-    var prefix: String = _anchor_letter(preview_parent, preview_anchor)
-    if not value.begins_with(prefix):
-        value = prefix
-    drafts[key] = {"text": value, "dir": preview_dir}
-    typed_buffer = value
+	if preview_parent < 0 or preview_anchor < 0 or mode == Mode.MENU:
+		return
+	var value: String = entry.text.strip_edges().to_upper()
+	var prefix: String = _anchor_letter(preview_parent, preview_anchor)
+	if not value.begins_with(prefix):
+		value = prefix
+	drafts[_draft_key(preview_parent, preview_anchor)] = {"text": value, "dir": preview_dir}
+	typed_buffer = value
 
 func _answer_limit() -> int:
-    if not preview.is_empty():
-        return String(preview["answer"]).length()
-    if chosen >= 0 and chosen < words.size() and words[chosen]["state"] == "active":
-        return String(words[chosen]["answer"]).length()
-    return 0
+	if not preview.is_empty():
+		return String(preview["answer"]).length()
+	return 0
 
-# Letras resolvidas do tabuleiro nao precisam ser digitadas novamente.
-# A entrada armazena apenas o texto ate a ultima casa preenchida.
 func _locked_letters_for_preview() -> Dictionary:
-    var locked: Dictionary = {}
-    if preview.is_empty():
-        return locked
-    var occupied: Dictionary = _occupied_letters()
-    var cells: Array[Vector2i] = _cells(preview)
-    for i in range(cells.size()):
-        if occupied.has(cells[i]):
-            locked[i] = String(occupied[cells[i]])
-    return locked
+	var locked: Dictionary = {}
+	if preview.is_empty():
+		return locked
+	var cells: Array[Vector2i] = _cells(preview)
+	for i in range(cells.size()):
+		if occupied_cache.has(cells[i]):
+			locked[i] = String(occupied_cache[cells[i]])
+	return locked
 
 func _fill_locked_letters(value: String) -> String:
-    if preview.is_empty():
-        return value
-    var locked: Dictionary = _locked_letters_for_preview()
-    var result: String = value
-    var limit: int = String(preview["answer"]).length()
-    while result.length() < limit and locked.has(result.length()):
-        result += String(locked[result.length()])
-    return result
+	if preview.is_empty():
+		return value
+	var locked: Dictionary = _locked_letters_for_preview()
+	var result: String = value
+	var limit: int = String(preview["answer"]).length()
+	while result.length() < limit and locked.has(result.length()):
+		result += String(locked[result.length()])
+	return result
 
 func _remove_last_editable_letter(value: String) -> String:
-    var locked: Dictionary = _locked_letters_for_preview()
-    var i: int = value.length() - 1
-    while i > 0 and locked.has(i):
-        i -= 1
-    if i <= 0:
-        return value
-    return _fill_locked_letters(value.substr(0, i))
+	var locked: Dictionary = _locked_letters_for_preview()
+	var i: int = value.length() - 1
+	while i > 0 and locked.has(i):
+		i -= 1
+	if i <= 0:
+		return value
+	return _fill_locked_letters(value.substr(0, i))
 
 func _on_entry_changed(value: String) -> void:
-    if input_syncing:
-        return
-    var clean: String = value.strip_edges().to_upper()
-    var max_letters: int = _answer_limit()
-    if preview_parent >= 0 and preview_anchor >= 0:
-        var prefix: String = _anchor_letter(preview_parent, preview_anchor)
-        var old_text: String = entry.text.to_upper()
-        if not clean.begins_with(prefix):
-            clean = prefix
-        elif not preview.is_empty():
-            if clean.length() < old_text.length() and old_text.begins_with(clean):
-                clean = _remove_last_editable_letter(old_text)
-            elif clean.length() > old_text.length() and clean.begins_with(old_text):
-                var appended: String = clean.substr(old_text.length())
-                clean = old_text
-                for j in range(appended.length()):
-                    clean = _fill_locked_letters(clean)
-                    if clean.length() < max_letters:
-                        clean += appended[j]
-            clean = _fill_locked_letters(clean)
-    if max_letters > 0 and clean.length() > max_letters:
-        clean = clean.substr(0, max_letters)
-    if preview_parent >= 0 and preview_anchor >= 0:
-        drafts[_draft_key(preview_parent, preview_anchor)] = {"text": clean, "dir": preview_dir}
-    if entry.text != clean:
-        _assign_entry(clean)
-    typed_buffer = clean
-    _focus_current_typing_cell()
-    # Cria imediatamente as casas externas da previa, sem esperar a camera
-    # terminar de acompanhar a digitacao para iniciar a animacao do abismo.
-    _sync_visible_board(true)
-    _refresh_board()
+	if input_syncing or mode == Mode.MENU:
+		return
+	var clean: String = value.strip_edges().to_upper()
+	var max_letters: int = _answer_limit()
+	if preview_parent >= 0 and preview_anchor >= 0:
+		var prefix: String = _anchor_letter(preview_parent, preview_anchor)
+		var old_text: String = typed_buffer
+		if not clean.begins_with(prefix):
+			clean = prefix
+		elif not preview.is_empty():
+			if clean.length() < old_text.length() and old_text.begins_with(clean):
+				clean = _remove_last_editable_letter(old_text)
+			elif clean.length() > old_text.length() and clean.begins_with(old_text):
+				var appended: String = clean.substr(old_text.length())
+				clean = old_text
+				for j in range(appended.length()):
+					clean = _fill_locked_letters(clean)
+					if clean.length() < max_letters:
+						clean += appended[j]
+			clean = _fill_locked_letters(clean)
+	if max_letters > 0 and clean.length() > max_letters:
+		clean = clean.substr(0, max_letters)
+	if preview_parent >= 0 and preview_anchor >= 0:
+		drafts[_draft_key(preview_parent, preview_anchor)] = {"text": clean, "dir": preview_dir}
+	if entry.text != clean:
+		_assign_entry(clean)
+	typed_buffer = clean
+	_focus_current_typing_cell()
+	_sync_visible_board(true)
+	_refresh_board()
 
 func _focus_current_typing_cell() -> void:
-    if preview.is_empty():
-        return
-    var cells: Array[Vector2i] = _cells(preview)
-    if cells.is_empty():
-        return
-    # A proxima casa vazia e o destino; ao completar, fica na ultima.
-    var next_index: int = clampi(entry.text.length(), 0, cells.size() - 1)
-    _focus_cell(cells[next_index])
+	if preview.is_empty():
+		return
+	var cells: Array[Vector2i] = _cells(preview)
+	if cells.is_empty():
+		return
+	_focus_cell(cells[clampi(entry.text.length(), 0, cells.size() - 1)])
 
 func _assign_entry(value: String) -> void:
-    input_syncing = true
-    entry.text = value
-    entry.caret_column = entry.text.length()
-    input_syncing = false
+	input_syncing = true
+	entry.text = value
+	entry.caret_column = entry.text.length()
+	input_syncing = false
+	typed_buffer = value
 
-# O teclado físico envia caracteres diretamente para os quadrados, sem clicar na entrada.
-# O LineEdit invisível ainda é usado somente para receber o teclado virtual no Android.
 func _type_character(character: String) -> void:
-    if game_over or (preview_parent < 0 and chosen < 0):
-        return
-    var limit: int = _answer_limit()
-    if limit <= 0 or entry.text.length() >= limit:
-        return
-    _on_entry_changed(entry.text + character)
+	if game_over or mode == Mode.MENU or preview_parent < 0:
+		return
+	var limit: int = _answer_limit()
+	if limit <= 0 or entry.text.length() >= limit:
+		return
+	_on_entry_changed(entry.text + character)
 
 func _erase_character() -> void:
-    if game_over or (preview_parent < 0 and chosen < 0):
-        return
-    if entry.text.is_empty():
-        return
-    var minimum: int = 1 if preview_parent >= 0 else 0
-    if entry.text.length() <= minimum:
-        return
-    _on_entry_changed(entry.text.substr(0, entry.text.length() - 1))
-
-func _open_mobile_keyboard() -> void:
-    # Campo transparente: o usuário vê apenas os espaços da palavra.
-    entry.grab_focus()
-    if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-        DisplayServer.virtual_keyboard_show(entry.text)
+	if game_over or mode == Mode.MENU or preview_parent < 0:
+		return
+	if entry.text.length() <= 1:
+		return
+	_on_entry_changed(entry.text.substr(0, entry.text.length() - 1))
 
 func _clear_preview(save: bool = true) -> void:
-    if save:
-        _save_preview_draft()
-    preview.clear()
-    preview_parent = -1
-    preview_anchor = -1
-    preview_dir = Vector2i.ZERO
-    preview_choices.clear()
-    preview_choice_index = 0
+	if save:
+		_save_preview_draft()
+	preview.clear()
+	preview_parent = -1
+	preview_anchor = -1
+	preview_dir = Vector2i.ZERO
+	preview_choices.clear()
+	preview_choice_index = 0
 
 func _preview_default_direction(index: int) -> Vector2i:
-    var d: Vector2i = words[index]["dir"]
-    return Vector2i(0, 1) if d.x != 0 else Vector2i(1, 0)
+	var d: Vector2i = words[index]["dir"]
+	return Vector2i(0, 1) if d.x != 0 else Vector2i(1, 0)
 
+## Ao trocar de palavra ativa, a cor dourada percorre a nova palavra a partir
+## da letra escolhida e a anterior volta ao lilas de uma vez.
 func _begin_word_selection_wave(previous_index: int, selected_index: int, selected_anchor: int) -> void:
-    # Captura as cores atuais e propaga a troca de destaque letra a letra.
-    var transition_words: Array[int] = []
-    if previous_index >= 0 and previous_index < words.size() and previous_index != selected_index:
-        transition_words.append(previous_index)
-    if selected_index >= 0 and selected_index < words.size():
-        transition_words.append(selected_index)
-    # Se uma onda anterior ainda estava em andamento (troca muito rapida
-    # entre as duas direcoes de um canto, por exemplo), as celulas que nao
-    # fazem parte desta nova transicao ficariam "congeladas" numa cor
-    # intermediaria para sempre, pois nunca mais seriam visitadas pelo loop
-    # de atualizacao da onda. Antes de descartar a onda anterior, forcamos
-    # essas celulas a mostrar sua cor final correta.
-    var transition_cells: Dictionary = {}
-    for word_index in transition_words:
-        for cell in _cells(words[word_index]):
-            transition_cells[cell] = true
-    var stale_cells: Array[Vector2i] = []
-    for cell in word_selection_wave.keys():
-        if not transition_cells.has(cell):
-            stale_cells.append(cell)
-    word_selection_wave.clear()
-    if not stale_cells.is_empty():
-        _refresh_board(stale_cells)
-    for word_index in transition_words:
-        var cells: Array[Vector2i] = _cells(words[word_index])
-        var is_selected: bool = word_index == selected_index
-        for letter_index in range(cells.size()):
-            var cell: Vector2i = cells[letter_index]
-            if not board.has(cell):
-                continue
-            var tile: MeshInstance3D = board[cell]
-            var current_top: Color = SOLVED
-            var current_skirt: Color = SIDE_SOLVED
-            var top_material: Material = tile.get_surface_override_material(0)
-            var skirt_material: Material = (tile.get_node("Skirt") as MeshInstance3D).material_override
-            if top_material is StandardMaterial3D:
-                current_top = (top_material as StandardMaterial3D).albedo_color
-            if skirt_material is StandardMaterial3D:
-                current_skirt = (skirt_material as StandardMaterial3D).albedo_color
-            # A palavra que esta SAINDO de selecao nao usa atraso em cascata
-            # nem duracao longa: se ela demorasse para perder o dourado, uma
-            # troca rapida entre as duas direcoes de um canto a pegaria ainda
-            # "arrastando" a cor antiga e pareceria que as duas palavras
-            # ficaram destacadas ao mesmo tempo. A palavra que esta ENTRANDO
-            # mantem a cascata, que e o efeito visual desejado.
-            word_selection_wave[cell] = {
-                "from_top": current_top, "from_skirt": current_skirt,
-                "to_top": CURRENT_WORD if is_selected else SOLVED,
-                "to_skirt": CURRENT_WORD_SIDE if is_selected else SIDE_SOLVED,
-                "start_at": elapsed + (float(absi(letter_index - selected_anchor)) * 0.045 if is_selected else 0.0),
-                "duration": 0.28 if is_selected else 0.12
-            }
+	if previous_index >= 0 and previous_index < words.size() and previous_index != selected_index:
+		for cell in _cells(words[previous_index]):
+			pending_delays[cell] = [0.0, 0.12]
+	if selected_index >= 0 and selected_index < words.size():
+		var cells: Array[Vector2i] = _cells(words[selected_index])
+		for i in range(cells.size()):
+			pending_delays[cells[i]] = [float(absi(i - selected_anchor)) * 0.045, 0.28]
 
 func _select_anchor(index: int, anchor: int) -> void:
-    if index < 0 or index >= words.size():
-        return
-    if anchor < 0 or anchor >= _cells(words[index]).size():
-        return
-    if preview_parent == index and preview_anchor == anchor:
-        return
-    var previous_active_word: int = last_solved_word
-    if previous_active_word != index:
-        _begin_word_selection_wave(previous_active_word, index, anchor)
-    stage_anchor_idle = false
-    _save_preview_draft()
-    wave_origin = _cells(words[index])[anchor]
-    wave_sequence += 1
-    wave_started_at = elapsed
-    preview_parent = index
-    last_solved_word = index
-    # Nao zerar last_navigation_arrow aqui: esta funcao e usada pelas setas.
-    preview_anchor = anchor
-    chosen = -1
-    var key: String = _draft_key(index, anchor)
-    var old: Dictionary = drafts.get(key, {})
-    # O lado escolhido tem prioridade ao avançar para outra letra.
-    var remembered_direction: Vector2i = preferred_branch_direction
-    var parent_direction: Vector2i = words[index]["dir"]
-    if remembered_direction == Vector2i.ZERO or parent_direction.x * remembered_direction.x + parent_direction.y * remembered_direction.y != 0:
-        remembered_direction = old.get("dir", _preview_default_direction(index))
-    preview_dir = remembered_direction
-    preferred_branch_direction = remembered_direction
-    var text_value: String = String(old.get("text", _anchor_letter(index, anchor)))
-    typed_buffer = text_value
-    _assign_entry(text_value)
-    # Garante que as casas vizinhas comecem a emergir imediatamente, mesmo
-    # que a direcao padrao nao tenha nenhuma palavra candidata (nesse caso
-    # _show_preview_choice nao e chamado e nao criaria essas casas sozinho).
-    _reveal_branch_corner_tiles(wave_origin)
-    _load_preview_choices()
+	if index < 0 or index >= words.size():
+		return
+	if anchor < 0 or anchor >= _cells(words[index]).size():
+		return
+	if preview_parent == index and preview_anchor == anchor:
+		return
+	var previous_active_word: int = last_solved_word
+	if previous_active_word != index:
+		_begin_word_selection_wave(previous_active_word, index, anchor)
+	_save_preview_draft()
+	wave_origin = _cells(words[index])[anchor]
+	wave_started_at = clock
+	_highlight_ripple()
+	preview_parent = index
+	last_solved_word = index
+	preview_anchor = anchor
+	chosen = -1
+	if mode == Mode.MENU:
+		preview.clear()
+		preview_choices.clear()
+		preview_dir = _preview_default_direction(index)
+		_refresh_board()
+		_update_menu_card()
+		return
+	var old: Dictionary = drafts.get(_draft_key(index, anchor), {})
+	var remembered_direction: Vector2i = preferred_branch_direction
+	var parent_direction: Vector2i = words[index]["dir"]
+	if remembered_direction == Vector2i.ZERO or parent_direction.x * remembered_direction.x + parent_direction.y * remembered_direction.y != 0:
+		remembered_direction = old.get("dir", _preview_default_direction(index))
+	preview_dir = remembered_direction
+	preferred_branch_direction = remembered_direction
+	_assign_entry(String(old.get("text", _anchor_letter(index, anchor))))
+	_reveal_branch_corner_tiles(wave_origin)
+	_load_preview_choices()
+
+func _highlight_ripple() -> void:
+	# Pequena onda que parte da letra escolhida (efeito de "tecla").
+	board.ripple(wave_origin, 0.0, 0.05)
 
 func _move_anchor(step: int) -> void:
-    if preview_parent < 0 or preview_parent >= words.size():
-        return
-    var count: int = _cells(words[preview_parent]).size()
-    var next_anchor: int = clampi(preview_anchor + step, 0, count - 1)
-    if next_anchor != preview_anchor:
-        _select_anchor(preview_parent, next_anchor)
-
-func _set_preview_direction(side: int) -> void:
-    if preview_parent < 0 or preview_parent >= words.size() or game_over:
-        return
-    var original: Vector2i = words[preview_parent]["dir"]
-    _apply_direction(Vector2i(0, side) if original.x != 0 else Vector2i(side, 0))
+	if preview_parent < 0 or preview_parent >= words.size():
+		return
+	var count: int = _cells(words[preview_parent]).size()
+	var next_anchor: int = clampi(preview_anchor + step, 0, count - 1)
+	if next_anchor != preview_anchor:
+		_select_anchor(preview_parent, next_anchor)
 
 func _load_preview_choices(allow_auto_skip: bool = false) -> void:
-    preview.clear()
-    preview_choices = _possible_children(preview_parent, preview_anchor, preview_dir)
-    # Uma resposta estavel por letra e direcao, sem trocar a cada visita.
-    var branch_key: String = "%d:%d:%d:%d" % [preview_parent, preview_anchor, preview_dir.x, preview_dir.y]
-    var pinned: String = String(fixed_branch_answers.get(branch_key, ""))
-    if not pinned.is_empty():
-        for i in range(preview_choices.size()):
-            if String(preview_choices[i]["answer"]) == pinned:
-                var pinned_choice: Dictionary = preview_choices[i]
-                preview_choices.remove_at(i)
-                preview_choices.insert(0, pinned_choice)
-                break
-    elif not preview_choices.is_empty():
-        fixed_branch_answers[branch_key] = String(preview_choices[0]["answer"])
-    preview_choice_index = 0
-    # Se a lista mudar ao inverter o sentido, a resposta digitada NÃO muda.
-    if preview_choices.is_empty():
-        # Sem nenhuma palavra candidata nessa letra+direcao: so pula direto
-        # para a proxima palavra ja resolvida nessa mesma linha quando
-        # "allow_auto_skip" for true — ou seja, quando o jogador acabou de
-        # tocar DELIBERADAMENTE nessa direcao (vindo de _apply_direction).
-        # Ao simplesmente navegar de letra em letra (_select_anchor, setas
-        # andando na palavra atual, clique direto numa letra), a direcao e
-        # escolhida automaticamente (lembrada ou padrao) e NAO deve saltar
-        # pra outra palavra sozinha — isso parecia um bug ("a palavra salta
-        # pra outra do nada"). Nesses casos so escondemos os blocos de
-        # direcao e mostramos a mensagem de "sem candidata", sem pular.
-        if allow_auto_skip:
-            var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, preview_dir)
-            if next_cell != Vector2i(-9999, -9999):
-                last_navigation_arrow = preview_dir
-                _click_tile(next_cell, preview_dir)
-                return
-        var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
-        if preview_anchor >= 0 and preview_anchor < anchor_cells.size():
-            var selected_cell: Vector2i = anchor_cells[preview_anchor]
-            camera_target = Vector3(float(selected_cell.x) * GAP, 25.0, float(selected_cell.y) * ROW_GAP + CAMERA_BACK_OFFSET)
-        _refresh_board()
-        _message("Nenhuma candidata conhecida nesse sentido. O rascunho continua editável.")
-        return
-    _show_preview_choice()
+	preview.clear()
+	preview_choices = _possible_children(preview_parent, preview_anchor, preview_dir)
+	# Uma resposta estavel por letra e direcao, sem trocar a cada visita.
+	var branch_key: String = "%d:%d:%d:%d" % [preview_parent, preview_anchor, preview_dir.x, preview_dir.y]
+	var pinned: String = String(fixed_branch_answers.get(branch_key, ""))
+	# Palavra-alvo revelada por pergaminho tem prioridade quando cabe aqui.
+	if mode == Mode.INFINITE and target_fragments > 0 and not target_word.is_empty():
+		for choice in preview_choices:
+			if String(choice["answer"]) == String(target_word["answer"]):
+				pinned = String(target_word["answer"])
+				fixed_branch_answers[branch_key] = pinned
+				break
+	if not pinned.is_empty():
+		for i in range(preview_choices.size()):
+			if String(preview_choices[i]["answer"]) == pinned:
+				var pinned_choice: Dictionary = preview_choices[i]
+				preview_choices.remove_at(i)
+				preview_choices.insert(0, pinned_choice)
+				break
+	elif not preview_choices.is_empty():
+		fixed_branch_answers[branch_key] = String(preview_choices[0]["answer"])
+	preview_choice_index = 0
+	if preview_choices.is_empty():
+		# Sem candidata: so salta para a proxima palavra da linha quando o
+		# jogador tocou DELIBERADAMENTE nessa direcao (allow_auto_skip).
+		if allow_auto_skip:
+			var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, preview_dir)
+			if next_cell != Vector2i(-9999, -9999):
+				last_navigation_arrow = preview_dir
+				_click_tile(next_cell, preview_dir)
+				return
+		var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
+		if preview_anchor >= 0 and preview_anchor < anchor_cells.size():
+			camera_pan_offset = Vector2.ZERO
+			camera_target = _camera_for_cell(anchor_cells[preview_anchor])
+		_refresh_board()
+		_message(T("msg_no_candidate"))
+		return
+	_show_preview_choice()
 
 func _find_next_solved_cell_in_line(parent_index: int, anchor_index: int, direction: Vector2i) -> Vector2i:
-    # Varre toda a linha reta a partir da casa ancora, na direcao dada,
-    # procurando a casa mais proxima que pertence a uma palavra ja
-    # resolvida — mesmo que existam casas vazias no meio (sem exigir estar
-    # encostada). So considera casas exatamente alinhadas (sem desvio
-    # lateral), para nao pular para uma palavra fora dessa linha exata.
-    # Retorna Vector2i(-9999, -9999) quando nao ha nada adiante.
-    var none_found: Vector2i = Vector2i(-9999, -9999)
-    if parent_index < 0 or parent_index >= words.size() or direction == Vector2i.ZERO:
-        return none_found
-    var anchor_cells: Array[Vector2i] = _cells(words[parent_index])
-    if anchor_index < 0 or anchor_index >= anchor_cells.size():
-        return none_found
-    var origin: Vector2i = anchor_cells[anchor_index]
-    var next_cell: Vector2i = none_found
-    var next_forward: int = -1
-    for word in words:
-        if word.get("state", "") != "solved":
-            continue
-        for cell in _cells(word):
-            if cell == origin or not _inside_level(cell):
-                continue
-            var offset: Vector2i = cell - origin
-            var forward: int = offset.x * direction.x + offset.y * direction.y
-            if forward <= 0:
-                continue
-            var lateral: int = absi(offset.x * direction.y - offset.y * direction.x)
-            if lateral != 0:
-                continue
-            if next_forward == -1 or forward < next_forward:
-                next_forward = forward
-                next_cell = cell
-    return next_cell
+	var none_found := Vector2i(-9999, -9999)
+	if parent_index < 0 or parent_index >= words.size() or direction == Vector2i.ZERO:
+		return none_found
+	var anchor_cells: Array[Vector2i] = _cells(words[parent_index])
+	if anchor_index < 0 or anchor_index >= anchor_cells.size():
+		return none_found
+	var origin: Vector2i = anchor_cells[anchor_index]
+	var next_cell: Vector2i = none_found
+	var next_forward: int = -1
+	for cell in solved_index.keys():
+		if cell == origin or not _inside_level(cell):
+			continue
+		var offset: Vector2i = cell - origin
+		var forward: int = offset.x * direction.x + offset.y * direction.y
+		if forward <= 0:
+			continue
+		if absi(offset.x * direction.y - offset.y * direction.x) != 0:
+			continue
+		if next_forward == -1 or forward < next_forward:
+			next_forward = forward
+			next_cell = cell
+	return next_cell
 
 func _show_preview_choice() -> void:
-    if preview_choices.is_empty():
-        return
-    preview = preview_choices[preview_choice_index].duplicate(true)
-    var key: String = _draft_key(preview_parent, preview_anchor)
-    var stored: Dictionary = drafts.get(key, {})
-    var typed: String = String(stored.get("text", _anchor_letter(preview_parent, preview_anchor)))
-    typed_buffer = typed
-    _assign_entry(_fill_locked_letters(typed))
-    typed_buffer = entry.text
-    drafts[key] = {"text": entry.text, "dir": preview_dir}
-    _focus_current_typing_cell()
-    # A selecao da ancora ja conhece todo o caminho da previa. Cria as casas
-    # externas aqui, sem depender do movimento posterior da camera para
-    # descobrir que elas precisam existir.
-    var created_outer_cells: Array[Vector2i] = []
-    for cell in _cells(preview):
-        if not _inside_level(cell) and not board.has(cell):
-            _create_board_tile(cell)
-            created_outer_cells.append(cell)
-    # A peça de direção (lado não escolhido) também pode ficar fora da
-    # borda jogável; cria-a como tile externo para que emerja do abismo.
-    var anchor_cell: Vector2i = _cells(words[preview_parent])[preview_anchor]
-    var parent_axis: Vector2i = Vector2i(words[preview_parent]["dir"])
-    var opposite: Vector2i = -preview_dir
-    if opposite == Vector2i.ZERO:
-        opposite = Vector2i(0, 1) if parent_axis.x != 0 else Vector2i(1, 0)
-    var direction_cell: Vector2i = anchor_cell + opposite
-    if not _inside_level(direction_cell) and not board.has(direction_cell):
-        _create_board_tile(direction_cell)
-        created_outer_cells.append(direction_cell)
-    if not created_outer_cells.is_empty():
-        _refresh_board(created_outer_cells)
-        _queue_stage_open_tiles(created_outer_cells, true)
-    _refresh_board()
-    _message("Use as setas para percorrer letras resolvidas ou arraste sobre o tabuleiro. As setas junto a letra mudam o lado.")
+	if preview_choices.is_empty():
+		return
+	preview = preview_choices[preview_choice_index].duplicate(true)
+	var key: String = _draft_key(preview_parent, preview_anchor)
+	var stored: Dictionary = drafts.get(key, {})
+	_assign_entry(_fill_locked_letters(String(stored.get("text", _anchor_letter(preview_parent, preview_anchor)))))
+	drafts[key] = {"text": entry.text, "dir": preview_dir}
+	_focus_current_typing_cell()
+	_sync_visible_board(true)
+	_refresh_board()
+	if mode == Mode.INFINITE and not target_word.is_empty() and String(preview["answer"]) == String(target_word["answer"]) and target_fragments > 0:
+		_message(T("msg_target_here"))
+	else:
+		_message(T("msg_preview"))
 
 func _next_preview_clue() -> void:
-    if preview_choices.size() <= 1 or game_over:
-        return
-    if hints_remaining <= 0:
-        _message("Suas 3 trocas de pista acabaram nesta fase.")
-        return
-    hints_remaining -= 1
-    _analytics_event("hint_used", {"level": level_number, "hints_remaining": hints_remaining})
-    _save_preview_draft()
-    preview_choice_index = (preview_choice_index + 1) % preview_choices.size()
-    _show_preview_choice()
-
-func _update_letter_slots() -> void:
-    if not is_instance_valid(letter_slots):
-        return
-    for child in letter_slots.get_children():
-        child.queue_free()
-    var count: int = 0
-    var typed: String = entry.text.to_upper()
-    if not preview.is_empty():
-        count = String(preview["answer"]).length()
-    elif chosen >= 0 and chosen < words.size() and words[chosen]["state"] == "active":
-        count = String(words[chosen]["answer"]).length()
-    elif preview_parent >= 0:
-        count = maxi(typed.length(), 1)
-    count = mini(count, entry.max_length)
-    for i in range(count):
-        var panel := PanelContainer.new()
-        panel.custom_minimum_size = Vector2(31, 43)
-        var color: Color = Color("#b19bc7") if i < typed.length() else Color("#353c53")
-        panel.add_theme_stylebox_override("panel", _panel_style(color, Color("#af9bcc")))
-        panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        var letter := _make_label(typed.substr(i, 1) if i < typed.length() else "", 23)
-        letter.add_theme_color_override("font_color", Color("#181c2c") if i < typed.length() else Color("#e9eafa"))
-        letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        panel.add_child(letter)
-        letter_slots.add_child(panel)
-
-
-func _choose(index: int) -> void:
-    if index < 0 or index >= words.size():
-        return
-    if words[index]["state"] != "active":
-        return
-    _clear_preview()
-    chosen = index
-    _assign_entry(typed_buffer)
-    _focus_word(words[index])
-    _update_hud()
-    _refresh_board()
+	if preview_choices.size() <= 1 or game_over or mode == Mode.MENU:
+		return
+	if hints_remaining <= 0:
+		_message(T("msg_no_swaps"))
+		return
+	hints_remaining -= 1
+	run_stats["hints_used"] = int(run_stats["hints_used"]) + 1
+	_analytics_event("hint_used", {"level": level_number, "hints_remaining": hints_remaining})
+	_save_preview_draft()
+	preview_choice_index = (preview_choice_index + 1) % preview_choices.size()
+	_show_preview_choice()
 
 func _click_tile(p: Vector2i, entry_direction: Vector2i = Vector2i.ZERO) -> void:
-    if game_over:
-        return
-    # Qualquer letra de qualquer palavra resolvida pode se tornar uma ancora.
-    var matches: Array[int] = _solved_words_at_cell(p)
-    if not matches.is_empty():
-        # Por padrao, prioriza a palavra resolvida mais recente (como antes).
-        # Numa casa de canto (pertence a mais de uma palavra), a direcao de
-        # chegada do arrasto desempata: continua a palavra cujo eixo
-        # corresponde ao movimento que acabou de atravessar a casa, em vez
-        # de sempre travar na mesma palavra so porque foi a ultima resolvida.
-        matches.reverse()
-        var chosen_index: int = matches[0]
-        if matches.size() > 1 and entry_direction != Vector2i.ZERO:
-            for i in matches:
-                var axis: Vector2i = Vector2i(words[i]["dir"])
-                if axis.x * entry_direction.x + axis.y * entry_direction.y != 0:
-                    chosen_index = i
-                    break
-        elif matches.size() > 1 and matches.has(last_solved_word):
-            # Clique direto (sem direcao de arrasto) numa casa que pertence
-            # tanto a palavra ja ativa quanto a outra palavra que a cruza
-            # numa letra diferente: continua na palavra atual (so muda a
-            # ancora). Sem isso, clicar em qualquer letra da palavra atual
-            # que cruzasse outra ja resolvida pulava direto pra essa outra
-            # palavra, independente de qual letra foi clicada.
-            chosen_index = last_solved_word
-        var anchor: int = _cells(words[chosen_index]).find(p)
-        if anchor >= 0:
-            last_navigation_arrow = Vector2i.ZERO
-            _select_anchor(chosen_index, anchor)
-            return
-    # Antes da primeira palavra resolvida, permite selecionar a palavra inicial.
-    for i in range(words.size() - 1, -1, -1):
-        if words[i]["state"] == "active" and _cells(words[i]).has(p):
-            _choose(i)
-            _message("Palavra selecionada. Digite a resposta e confirme.")
-            return
-    _message("Toque em qualquer letra resolvida para abrir um novo caminho.")
+	if transition_busy:
+		return
+	if game_over and mode != Mode.MENU:
+		return
+	var matches: Array[int] = _solved_words_at_cell(p)
+	if not matches.is_empty():
+		if mode == Mode.DAILY and not _inside_level(p):
+			_message(T("msg_outside"))
+			return
+		# Por padrao prioriza a palavra mais recente. Num canto (duas palavras),
+		# a direcao de chegada do arrasto/seta decide qual continua ativa.
+		matches.reverse()
+		var chosen_index: int = matches[0]
+		if matches.size() > 1 and entry_direction != Vector2i.ZERO:
+			for i in matches:
+				var axis: Vector2i = Vector2i(words[i]["dir"])
+				if axis.x * entry_direction.x + axis.y * entry_direction.y != 0:
+					chosen_index = i
+					break
+		elif matches.size() > 1 and matches.has(last_solved_word):
+			chosen_index = last_solved_word
+		var anchor: int = _cells(words[chosen_index]).find(p)
+		if anchor >= 0:
+			if mode == Mode.MENU and entry_direction == Vector2i.ZERO and chosen_index == preview_parent and not pointer_dragged:
+				_activate_menu_word(chosen_index)
+				return
+			last_navigation_arrow = Vector2i.ZERO
+			_select_anchor(chosen_index, anchor)
+			return
+	if mode != Mode.MENU:
+		_message(T("msg_tap_letter"))
 
 func _submit() -> void:
-    if game_over:
-        return
-    var word: Dictionary = {}
-    var committed_from_preview := not preview.is_empty()
-    if committed_from_preview:
-        word = preview.duplicate(true)
-    elif chosen >= 0 and chosen < words.size():
-        word = words[chosen].duplicate(true)
-    else:
-        _message("Selecione uma palavra ou uma letra e direção válidas.")
-        return
-    if energy <= 0:
-        _message("Sem raios! Aguarde recarga ou colete energia.")
-        return
-    var typed: String = entry.text.strip_edges().to_upper()
-    var previous_word_index: int = preview_parent if committed_from_preview else -1
-    if committed_from_preview and not typed.begins_with(_anchor_letter(preview_parent, preview_anchor)):
-        _message("A resposta deve começar com a letra de origem selecionada.")
-        return
-    if typed != String(word["answer"]):
-        _flash_word(_cells(word), Color("#e66a82"))
-        combo = 0
-        _message("Resposta incorreta. Você pode continuar editando sem perder o caminho.")
-        _update_hud()
-        return
-    if committed_from_preview:
-        # Revalida contra o tabuleiro no momento da confirmação.
-        var options := _possible_children(preview_parent, preview_anchor, preview_dir)
-        var still_valid := false
-        for option in options:
-            if option["answer"] == word["answer"]:
-                still_valid = true
-                break
-        if not still_valid or (not level_mode and path_time <= 0.0):
-            _message("Caminho indisponível. Escolha outra letra ou direção.")
-            return
-        var parent: Dictionary = words[preview_parent]
-        parent["spawned"] = true
-        words[preview_parent] = parent
-        word["state"] = "solved"
-        words.append(word)
-        last_solved_word = words.size() - 1
-        last_navigation_arrow = Vector2i.ZERO
-        used[String(word["answer"])] = true
-    else:
-        if word["state"] != "active":
-            return
-        word["state"] = "solved"
-        words[chosen] = word
-        last_solved_word = chosen
-        last_navigation_arrow = Vector2i.ZERO
-    var confirmed_cells: Array[Vector2i] = _cells(word)
-    # Uma nova confirmação substitui qualquer fade ainda em andamento.
-    word_fade_cells.clear()
-    # A palavra que contem a saida usa somente a animacao final de propagacao.
-    # Evita disparar antes um flash verde simultaneo que antecipa a onda.
-    var reaches_exit: bool = level_mode and confirmed_cells.has(exit_cell)
-    if not reaches_exit:
-        _flash_word(confirmed_cells, Color("#67cf76"), true)
-    # A palavra anterior permanece dourada durante o flash e depois volta
-    # ao lilás letra por letra, começando pela sua primeira letra.
-    if previous_word_index >= 0 and previous_word_index < words.size():
-        var previous_cells: Array[Vector2i] = _cells(words[previous_word_index])
-        var confirmed_set: Dictionary = {}
-        for cell in confirmed_cells:
-            confirmed_set[cell] = true
-        for letter_index in range(previous_cells.size()):
-            var old_cell: Vector2i = previous_cells[letter_index]
-            if confirmed_set.has(old_cell):
-                continue
-            # Trechos externos ficam bloqueados em azul-escuro e nao participam do fade.
-            if level_mode and not _inside_level(old_cell):
-                continue
-            # Trechos fora da area jogavel usam um amarelo mais escuro
-            # para indicar que a palavra ja nao pode receber novas letras.
-            var fade_start_color: Color = CURRENT_WORD if _inside_level(old_cell) else Color("#b59b45")
-            var fade_start_skirt: Color = CURRENT_WORD_SIDE if _inside_level(old_cell) else Color("#76632d")
-            word_fade_cells[old_cell] = {
-                "start_at": elapsed + WORD_FLASH_DURATION + float(letter_index) * 0.075,
-                "duration": 0.24,
-                "start_color": fade_start_color,
-                "start_skirt_color": fade_start_skirt
-            }
-    if map_vision_moves > 0:
-        map_vision_moves -= 1
-        if map_vision_moves == 0:
-            _layout_hud()
-    energy -= 1
-    # Conta palavras resolvidas distintas que cruzam esta palavra, nao letras ou acertos seguidos.
-    var crossed_words: int = 0
-    var new_cells: Array[Vector2i] = _cells(word)
-    for i in range(words.size()):
-        if i == last_solved_word or words[i]["state"] != "solved":
-            continue
-        var overlaps: bool = false
-        for cell in _cells(words[i]):
-            if new_cells.has(cell):
-                overlaps = true
-                break
-        if overlaps:
-            crossed_words += 1
-    combo += crossed_words
-    _analytics_event("word_solved", {"level": level_number, "crossings": crossed_words, "word_length": String(word["answer"]).length()})
-    points += 100 + crossed_words * 75 + mini(combo, 20) * 10
-    _clear_preview(false)
-    _focus_word(words[last_solved_word])
-    drafts.clear()  # Só CONFIRMAR descarta alternativas.
-    typed_buffer = ""
-    if level_mode:
-        var solved_cells: Array[Vector2i] = _cells(word)
-        var last_cell: Vector2i = solved_cells.back()
-        var dist: int = absi(last_cell.x - exit_cell.x) + absi(last_cell.y - exit_cell.y)
-        if dist > LEVEL_SAFE_RADIUS:
-            var penalty: int = (dist - LEVEL_SAFE_RADIUS) * 15
-            points = maxi(0, points - penalty)
-            elapsed += 3.0
-        if solved_cells.has(exit_cell):
-            _collect_pickups()
-            # A camera comeca a se deslocar antes da onda verde alcancar a palavra.
-            camera_pan_offset = Vector2.ZERO
-            camera_target = Vector3(float(exit_cell.x) * GAP, 25.0, float(exit_cell.y) * ROW_GAP + CAMERA_BACK_OFFSET)
-            # O pequeno atraso permite perceber o salto inicial da saida antes
-            # de a cor verde se propagar, letra por letra.
-            _flash_word(solved_cells, Color("#67cf76"), true, exit_cell, 0.38)
-            _finish_at_portal()
-            return
-    _collect_pickups()
-    # Apenas o alvo atual provoca derrota; os demais custam pontos.
-    if not level_mode or _progression_level() >= 7:
-        _enemy_turn()
-    if game_over:
-        _refresh_board()
-        return
-    if not level_mode and points >= 400 and enemy_cell.x == -100:
-        _spawn_enemy()
-    chosen = -1
-    _assign_entry("")
-    for i in range(words.size()):
-        if words[i]["state"] == "active":
-            chosen = i
-            break
-    _refresh_board()
-    if not game_over:
-        _message("Confirmada! Toque em qualquer letra resolvida para abrir um novo caminho.")
-    _check_end()
+	if transition_busy:
+		return
+	if mode == Mode.MENU:
+		_activate_menu_word(last_solved_word)
+		return
+	if game_over:
+		return
+	if preview.is_empty():
+		_message(T("msg_select_first"))
+		return
+	if energy <= 0:
+		_message(T("msg_no_energy"))
+		return
+	var word: Dictionary = preview.duplicate(true)
+	var typed: String = entry.text.strip_edges().to_upper()
+	var previous_word_index: int = preview_parent
+	if not typed.begins_with(_anchor_letter(preview_parent, preview_anchor)):
+		_message(T("msg_must_start"))
+		return
+	if typed != String(word["answer"]):
+		for cell in _cells(word):
+			board.flash(cell, ERROR)
+		board.ripple(_cells(word)[mini(typed.length(), _cells(word).size() - 1)], 0.0, -0.06)
+		combo = 0
+		run_stats["errors"] = int(run_stats["errors"]) + 1
+		_message(T("msg_wrong"))
+		_update_hud()
+		return
+	var still_valid := false
+	for option in _possible_children(preview_parent, preview_anchor, preview_dir):
+		if option["answer"] == word["answer"]:
+			still_valid = true
+			break
+	if not still_valid or (mode == Mode.INFINITE and path_time <= 0.0):
+		_message(T("msg_unavailable"))
+		return
+	words[preview_parent]["spawned"] = true
+	word["state"] = "solved"
+	word.erase("_sig")
+	words.append(word)
+	last_solved_word = words.size() - 1
+	last_navigation_arrow = Vector2i.ZERO
+	used[String(word["answer"])] = true
+	_rebuild_word_index()
+	var confirmed_cells: Array[Vector2i] = _cells(word)
+	var reaches_exit: bool = level_mode and confirmed_cells.has(exit_cell)
+	if not reaches_exit:
+		for i in range(confirmed_cells.size()):
+			board.flash(confirmed_cells[i], SUCCESS, float(i) * 0.02)
+	# A palavra anterior fica dourada durante o flash e volta ao lilas letra a letra.
+	if previous_word_index >= 0 and previous_word_index < words.size():
+		var previous_cells: Array[Vector2i] = _cells(words[previous_word_index])
+		for letter_index in range(previous_cells.size()):
+			var old_cell: Vector2i = previous_cells[letter_index]
+			if confirmed_cells.has(old_cell):
+				continue
+			pending_delays[old_cell] = [WORD_FLASH_DURATION + float(letter_index) * 0.075, 0.24]
+	if map_vision_moves > 0:
+		map_vision_moves -= 1
+		if map_vision_moves == 0:
+			_apply_camera_zoom()
+	energy -= 1
+	# Cruzamentos: palavras resolvidas distintas que compartilham casas com a nova.
+	var crossed: Dictionary = {}
+	for cell in confirmed_cells:
+		for i in solved_index.get(cell, []):
+			if int(i) != last_solved_word:
+				crossed[int(i)] = true
+	var crossed_words: int = crossed.size()
+	combo += crossed_words
+	points += 100 + crossed_words * 75 + mini(combo, 20) * 10
+	run_stats["words"] = int(run_stats["words"]) + 1
+	run_stats["crossings"] = int(run_stats["crossings"]) + crossed_words
+	run_stats["max_combo"] = maxi(int(run_stats["max_combo"]), combo)
+	run_stats["letters"] = int(run_stats["letters"]) + confirmed_cells.size()
+	for cell in confirmed_cells:
+		run_stats["distance"] = maxi(int(run_stats["distance"]), absi(cell.x) + absi(cell.y))
+	_analytics_event("word_solved", {"level": level_number, "crossings": crossed_words, "word_length": confirmed_cells.size()})
+	var is_target: bool = mode == Mode.INFINITE and not target_word.is_empty() and String(word["answer"]) == String(target_word["answer"])
+	_clear_preview(false)
+	_focus_word(words[last_solved_word])
+	drafts.clear()
+	_assign_entry("")
+	if crossed_words > 0:
+		_toast(T("toast_cross") % crossed_words)
+	if is_target:
+		_complete_target_word(confirmed_cells)
+	if level_mode:
+		var last_cell: Vector2i = confirmed_cells.back()
+		var dist: int = absi(last_cell.x - exit_cell.x) + absi(last_cell.y - exit_cell.y)
+		if dist > LEVEL_SAFE_RADIUS:
+			points = maxi(0, points - (dist - LEVEL_SAFE_RADIUS) * 15)
+			stage_elapsed += 3.0
+			elapsed += 3.0
+		if reaches_exit:
+			_collect_pickups()
+			camera_pan_offset = Vector2.ZERO
+			camera_target = _camera_for_cell(exit_cell)
+			var exit_index: int = confirmed_cells.find(exit_cell)
+			for i in range(confirmed_cells.size()):
+				board.flash(confirmed_cells[i], SUCCESS, 0.38 + float(absi(i - exit_index)) * 0.20, WORD_FLASH_DURATION, true)
+			_refresh_board()
+			_finish_at_portal()
+			return
+	_collect_pickups()
+	if not enemies.is_empty():
+		_enemy_turn()
+	if mode == Mode.INFINITE:
+		_maybe_spawn_infinite_enemy()
+	if mode == Mode.DAILY and not practice:
+		stats.save_daily_progress(lang, _daily_progress(false))
+	_refresh_board()
+	if not game_over:
+		_message(T("msg_confirmed"))
 
+# =============================================================================
+# 7. COLETAVEIS, PALAVRA-ALVO E INIMIGOS
+# =============================================================================
 func _collect_pickups() -> void:
-    var solved_cells: Dictionary = {}
-    for word in words:
-        if word["state"] == "solved":
-            for p in _cells(word):
-                solved_cells[p] = true
-    for p in pickups.keys():
-        if not solved_cells.has(p):
-            continue
-        match pickups[p]:
-            "coin":
-                coins += 1
-                points += 50
-            "crown":
-                if level_mode:
-                    crowns += 1
-                points += 500
-            "energy":
-                energy = mini(_energy_capacity(), energy + 3)
-            "time":
-                if level_mode:
-                    elapsed = maxf(0.0, elapsed - 12.0)
-                else:
-                    path_time += 12.0
-            "hint":
-                hints_remaining = mini(HINTS_PER_LEVEL, hints_remaining + 1)
-                _message("Dica extra coletada! %d/%d disponíveis." % [hints_remaining, HINTS_PER_LEVEL])
-            "vision":
-                map_vision_moves = MAP_VISION_MOVES + 1
-                _message("Visão ampliada por %d palavras!" % MAP_VISION_MOVES)
-                _layout_hud()
-        pickups.erase(p)
-    if rng.randf() < 0.35:
-        var last: Dictionary = words.back()
-        var around: Array[Vector2i] = _cells(last)
-        var center: Vector2i = around[around.size() / 2]
-        for attempt in range(20):
-            var p := center + Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6))
-            if (not level_mode or _inside_level(p)) and p != exit_cell and not solved_cells.has(p) and not pickups.has(p):
-                var kinds: Array[String] = ["coin"]
-                if not level_mode or _progression_level() >= 3:
-                    kinds.append("energy")
-                if not level_mode or _progression_level() >= 5:
-                    kinds.append("time")
-                if not level_mode or _progression_level() >= 6:
-                    kinds.append("vision")
-                if not level_mode:
-                    kinds.append("crown")
-                    kinds.append("hint")
-                _spawn_pickup(p, kinds[rng.randi_range(0, kinds.size() - 1)])
-                break
+	var collected: Array[String] = []
+	for p in pickups.keys():
+		if not solved_index.has(p):
+			continue
+		var kind: String = pickups[p]
+		match kind:
+			"coin":
+				coins += 1
+				points += 50
+				run_stats["coins"] = int(run_stats["coins"]) + 1
+			"crown":
+				crowns += 1
+				points += 500
+				run_stats["crowns"] = int(run_stats["crowns"]) + 1
+			"energy":
+				energy = mini(_energy_capacity(), energy + 3)
+			"time":
+				if level_mode:
+					stage_elapsed = maxf(0.0, stage_elapsed - 12.0)
+					elapsed = maxf(0.0, elapsed - 12.0)
+				else:
+					path_time += 12.0
+			"hint":
+				hints_remaining = mini(HINTS_PER_LEVEL, hints_remaining + 1)
+			"vision":
+				map_vision_moves = MAP_VISION_MOVES + 1
+				_apply_camera_zoom()
+			"scroll":
+				target_fragments = mini(TARGET_FRAGMENTS, target_fragments + 1)
+				_update_target_slot(true)
+		collected.append(T("pickup_" + kind))
+		pickups.erase(p)
+		board.ripple(p, 0.0, 0.14)
+		board.flash(p, GOLD if kind in ["coin", "crown"] else Color("#9fd8e6"), 0.0, 0.5)
+	if not collected.is_empty():
+		_toast(" · ".join(collected))
+	# No Diario, um recurso novo pode surgir perto da ultima palavra.
+	if mode == Mode.DAILY and rng.randf() < 0.35 and last_solved_word >= 0:
+		var around: Array[Vector2i] = _cells(words[last_solved_word])
+		var center: Vector2i = around[around.size() / 2]
+		for attempt in range(20):
+			var p := center + Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6))
+			if _inside_level(p) and p != exit_cell and not occupied_cache.has(p) and not pickups.has(p):
+				var kinds: Array[String] = ["coin"]
+				var stage: int = _progression_level()
+				if stage >= 3:
+					kinds.append("energy")
+				if stage >= 5:
+					kinds.append("time")
+				if stage >= 6:
+					kinds.append("vision")
+				pickups[p] = kinds[rng.randi_range(0, kinds.size() - 1)]
+				break
 
-func _spawn_pickup(p: Vector2i, kind: String) -> void:
-    if level_mode and not _inside_level(p):
-        return
-    if level_mode and p == exit_cell:
-        return
-    pickups[p] = kind
+## Infinito: o mapa e dividido em blocos de 7x7 casas. Cada bloco recebe seus
+## itens na primeira vez que entra na tela (determinado pela semente da
+## partida), entao explorar mais longe sempre revela coisas novas.
+func _generate_chunk(chunk: Vector2i) -> void:
+	if generated_chunks.has(chunk):
+		return
+	generated_chunks[chunk] = true
+	var local := RandomNumberGenerator.new()
+	local.seed = hash("%d:%d:%d" % [run_seed, chunk.x, chunk.y])
+	var distance: int = absi(chunk.x) + absi(chunk.y)
+	var count: int = 1
+	if local.randf() < 0.30 + minf(0.35, float(distance) * 0.04):
+		count += 1
+	var table: Array = [["coin", 28], ["energy", 18], ["time", 20], ["crown", 9], ["vision", 8], ["hint", 7], ["scroll", 16 if target_fragments < TARGET_FRAGMENTS else 4]]
+	var total: int = 0
+	for row in table:
+		total += int(row[1])
+	for i in range(count):
+		var cell := chunk * CHUNK + Vector2i(local.randi_range(0, CHUNK - 1), local.randi_range(0, CHUNK - 1))
+		if occupied_cache.has(cell) or pickups.has(cell) or (absi(cell.y) <= 1 and absi(cell.x) <= 5):
+			continue
+		var roll: int = local.randi_range(0, total - 1)
+		for row in table:
+			roll -= int(row[1])
+			if roll < 0:
+				pickups[cell] = String(row[0])
+				break
 
-func _spawn_enemy() -> void:
-    var targets: Array[Vector2i] = []
-    for word in words:
-        if word["state"] == "solved":
-            targets.append_array(_cells(word))
-    if targets.is_empty():
-        return
-    var target: Vector2i = targets[rng.randi_range(0, targets.size() - 1)]
-    enemy_cell = target + Vector2i(4, 4)
-    if level_mode:
-        var radius: int = _level_half_size()
-        var candidates: Array[Vector2i] = [level_origin + Vector2i(-radius, -radius), level_origin + Vector2i(radius, -radius), level_origin + Vector2i(-radius, radius), level_origin + Vector2i(radius, radius)]
-        candidates.shuffle()
-        for candidate in candidates:
-            if candidate != exit_cell and not pickups.has(candidate) and not targets.has(candidate):
-                enemy_cell = candidate
-                break
-    if level_mode:
-        enemy_cell.x = clampi(enemy_cell.x, level_origin.x - _level_half_size(), level_origin.x + _level_half_size())
-        enemy_cell.y = clampi(enemy_cell.y, level_origin.y - _level_half_size(), level_origin.y + _level_half_size())
-    enemy_node = MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(0.72, 0.40, 0.72)
-    enemy_node.mesh = mesh
-    enemy_node.material_override = _material_cached("enemy", RED, true)
-    add_child(enemy_node)
-    _update_enemy_visual()
+func _pick_target_word() -> void:
+	var pool: Array[Dictionary] = []
+	var max_difficulty: int = 1 if int(run_stats.get("words", 0)) < 8 else (2 if int(run_stats.get("targets", 0)) < 2 else 3)
+	for item in word_bank:
+		var answer: String = item["answer"]
+		if used.has(answer) or answer.length() < 4 or answer.length() > 7 or int(item["difficulty"]) > max_difficulty:
+			continue
+		pool.append(item)
+	target_word = pool[rng.randi_range(0, pool.size() - 1)] if not pool.is_empty() else {}
+	target_fragments = 0
+	_update_target_slot()
 
+func _target_pattern() -> String:
+	var answer: String = String(target_word.get("answer", ""))
+	var parts: PackedStringArray = []
+	for i in range(answer.length()):
+		var show: bool = (i == 0 and target_fragments >= 2) or (i == answer.length() - 1 and target_fragments >= 3)
+		parts.append(answer[i] if show else "_")
+	return " ".join(parts)
+
+func _update_target_slot(pulse: bool = false) -> void:
+	if not is_instance_valid(target_label):
+		return
+	if target_word.is_empty():
+		target_label.text = T("target_none")
+	elif target_fragments <= 0:
+		target_label.text = T("target_locked")
+	else:
+		target_label.text = "%s  ·  %s" % [String(target_word["clue"]), _target_pattern()]
+	for i in range(target_pips.get_child_count()):
+		var pip: Control = target_pips.get_child(i)
+		pip.modulate = Color(1, 1, 1, 1) if i < target_fragments else Color(1, 1, 1, 0.22)
+	if pulse:
+		var tw := target_panel.create_tween()
+		target_panel.pivot_offset = target_panel.size * 0.5
+		tw.tween_property(target_panel, "scale", Vector2(1.06, 1.06), 0.12)
+		tw.tween_property(target_panel, "scale", Vector2.ONE, 0.2)
+
+func _complete_target_word(cells: Array[Vector2i]) -> void:
+	points += 600
+	path_time += 30.0
+	hints_remaining = mini(HINTS_PER_LEVEL, hints_remaining + 1)
+	run_stats["targets"] = int(run_stats["targets"]) + 1
+	for i in range(cells.size()):
+		board.flash(cells[i], GOLD, 0.1 + float(i) * 0.06, 0.9)
+		board.ripple(cells[i], 0.1 + float(i) * 0.06, 0.14)
+	_toast(T("toast_target"))
+	_pick_target_word()
+
+# --- Inimigos ----------------------------------------------------------------
+# seeker : bloco vermelho que da 1 passo por palavra rumo a palavra mais proxima.
+# hunter : carrega uma letra e da 2 passos rumo a casa mais proxima com ela.
+# zigzag : menor e rapido; 2 passos alternando eixos, mirando a palavra atual.
+# jumper : alterna "carregar" e saltar 3 casas de uma vez em linha reta.
+const ENEMY_STYLE := {
+	"seeker": {"color": Color("#e97d9c"), "size": Vector3(0.72, 0.40, 0.72)},
+	"hunter": {"color": Color("#c94f6f"), "size": Vector3(0.76, 0.46, 0.76)},
+	"zigzag": {"color": Color("#ff9db3"), "size": Vector3(0.54, 0.32, 0.54)},
+	"jumper": {"color": Color("#b84a8a"), "size": Vector3(0.62, 0.62, 0.62)},
+}
+const ENEMY_HOVER := 0.72
+
+func _enemy_world(cell: Vector2i, y: float = ENEMY_HOVER) -> Vector3:
+	return Vector3(float(cell.x) * GAP, y, float(cell.y) * ROW_GAP)
+
+func _spawn_enemy_at(kind: String, cell: Vector2i, decor: bool = false) -> Dictionary:
+	var style: Dictionary = ENEMY_STYLE[kind]
+	var root := Node3D.new()
+	root.position = _enemy_world(cell)
+	add_child(root)
+	var body := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = style["size"]
+	body.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = style["color"]
+	material.emission_enabled = true
+	material.emission = style["color"]
+	material.emission_energy_multiplier = 0.18
+	material.roughness = 0.6
+	body.material_override = material
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(body)
+	# Sombra no tabuleiro: mostra a casa ocupada mesmo durante o salto.
+	var shadow := MeshInstance3D.new()
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(0.62, 0.62)
+	shadow.mesh = quad
+	var shadow_material := StandardMaterial3D.new()
+	shadow_material.albedo_color = Color(0.05, 0.02, 0.06, 0.45)
+	shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow.material_override = shadow_material
+	shadow.position = Vector3(root.position.x, 0.115, root.position.z)
+	add_child(shadow)
+	var enemy: Dictionary = {"kind": kind, "cell": cell, "node": root, "body": body, "shadow": shadow,
+		"letter": "", "charged": false, "phase": 0, "busy": false, "decor": decor, "seed": rng.randf() * TAU}
+	if kind == "hunter":
+		var letter: String = _most_common_letter()
+		enemy["letter"] = letter
+		var label := Label3D.new()
+		label.text = letter
+		label.font = game_font
+		label.font_size = 70
+		label.pixel_size = 0.006
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.modulate = Color("#fff1f4")
+		label.position = Vector3(0, 0.05, 0)
+		body.add_child(label)
+	enemies.append(enemy)
+	# Entrada: cai do alto com um pequeno quique.
+	body.position.y = 3.0
+	var tw := body.create_tween()
+	tw.tween_property(body, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	return enemy
+
+func _most_common_letter() -> String:
+	var counts: Dictionary = {}
+	for cell in occupied_cache.keys():
+		var l: String = occupied_cache[cell]
+		counts[l] = int(counts.get(l, 0)) + 1
+	var best: String = "A"
+	var best_count: int = -1
+	for l in counts.keys():
+		if int(counts[l]) > best_count:
+			best_count = int(counts[l])
+			best = l
+	return best
+
+func _clear_enemies() -> void:
+	for enemy in enemies:
+		if is_instance_valid(enemy["node"]):
+			(enemy["node"] as Node).queue_free()
+		if is_instance_valid(enemy["shadow"]):
+			(enemy["shadow"] as Node).queue_free()
+	enemies.clear()
+
+func _remove_enemy(enemy: Dictionary, animated: bool = true) -> void:
+	enemies.erase(enemy)
+	var node: Node3D = enemy["node"]
+	var shadow: Node3D = enemy["shadow"]
+	if not animated:
+		node.queue_free()
+		shadow.queue_free()
+		return
+	var tw := node.create_tween().set_parallel(true)
+	tw.tween_property(node, "scale", Vector3(0.01, 0.01, 0.01), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(shadow, "scale", Vector3(0.01, 0.01, 0.01), 0.35)
+	tw.chain().tween_callback(func() -> void:
+		node.queue_free()
+		shadow.queue_free())
+
+func _spawn_enemy_in_zone(kind: String, zone: Dictionary) -> void:
+	var options: Array[Vector2i] = []
+	var start_cells: Array[Vector2i] = _cells(words[last_solved_word])
+	for cell in _zone_cells(zone):
+		if occupied_cache.has(cell) or pickups.has(cell) or cell == exit_cell or _enemy_at(cell):
+			continue
+		var near: bool = false
+		for s in start_cells:
+			if absi(s.x - cell.x) + absi(s.y - cell.y) < 5:
+				near = true
+				break
+		if not near:
+			options.append(cell)
+	if options.is_empty():
+		return
+	_spawn_enemy_at(kind, options[rng.randi_range(0, options.size() - 1)])
+
+func _maybe_spawn_infinite_enemy() -> void:
+	if points < 400:
+		return
+	var limit: int = mini(3, 1 + points / 2500)
+	var active_count: int = 0
+	for enemy in enemies:
+		if not bool(enemy["decor"]):
+			active_count += 1
+	if active_count >= limit or (active_count > 0 and rng.randf() > 0.25):
+		return
+	var distance: int = int(run_stats["distance"])
+	var kinds: Array[String] = ["seeker"]
+	if distance >= 12 or points >= 1500:
+		kinds.append("zigzag")
+	if distance >= 24 or points >= 3000:
+		kinds.append("hunter")
+		kinds.append("jumper")
+	var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+	var solved: Array = solved_index.keys()
+	for attempt in range(30):
+		var base: Vector2i = solved[rng.randi_range(0, solved.size() - 1)]
+		var offset := Vector2i(rng.randi_range(-6, 6), rng.randi_range(-6, 6))
+		if absi(offset.x) + absi(offset.y) < 5:
+			continue
+		var cell: Vector2i = base + offset
+		if not occupied_cache.has(cell) and not pickups.has(cell) and not _enemy_at(cell):
+			_spawn_enemy_at(kind, cell)
+			_toast(T("toast_enemy_" + kind))
+			return
+
+func _step_toward(from: Vector2i, to: Vector2i, prefer_x: int = -1) -> Vector2i:
+	var dx: int = signi(to.x - from.x)
+	var dy: int = signi(to.y - from.y)
+	if prefer_x == 1 and dx != 0:
+		return Vector2i(dx, 0)
+	if prefer_x == 0 and dy != 0:
+		return Vector2i(0, dy)
+	if absi(to.x - from.x) >= absi(to.y - from.y):
+		return Vector2i(dx, 0) if dx != 0 else Vector2i(0, dy)
+	return Vector2i(0, dy) if dy != 0 else Vector2i(dx, 0)
+
+func _nearest_cell(from: Vector2i, candidates: Array) -> Vector2i:
+	var best: Vector2i = from
+	var best_d: int = 1 << 30
+	for c in candidates:
+		var cell: Vector2i = c
+		var d: int = absi(cell.x - from.x) + absi(cell.y - from.y)
+		if d < best_d:
+			best_d = d
+			best = cell
+	return best
+
+## Calcula o caminho do turno de um inimigo (lista de casas visitadas).
+func _enemy_path(enemy: Dictionary) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	var cell: Vector2i = enemy["cell"]
+	var solved_cells: Array = solved_index.keys()
+	if solved_cells.is_empty():
+		return path
+	match String(enemy["kind"]):
+		"seeker":
+			path.append(cell + _step_toward(cell, _nearest_cell(cell, solved_cells)))
+		"hunter":
+			var letter_cells: Array = []
+			for c in solved_cells:
+				if String(occupied_cache.get(c, "")) == String(enemy["letter"]):
+					letter_cells.append(c)
+			var goal: Vector2i = _nearest_cell(cell, letter_cells if not letter_cells.is_empty() else solved_cells)
+			for i in range(2):
+				if cell == goal:
+					break
+				cell += _step_toward(cell, goal)
+				path.append(cell)
+		"zigzag":
+			var current_cells: Array = []
+			if last_solved_word >= 0 and last_solved_word < words.size():
+				for c in _cells(words[last_solved_word]):
+					current_cells.append(c)
+			var goal: Vector2i = _nearest_cell(cell, current_cells if not current_cells.is_empty() else solved_cells)
+			for i in range(2):
+				if cell == goal:
+					break
+				var phase: int = int(enemy["phase"])
+				cell += _step_toward(cell, goal, phase % 2)
+				enemy["phase"] = phase + 1
+				path.append(cell)
+		"jumper":
+			if not bool(enemy["charged"]):
+				enemy["charged"] = true
+				return path
+			enemy["charged"] = false
+			var goal: Vector2i = _nearest_cell(cell, solved_cells)
+			var step: Vector2i = _step_toward(cell, goal)
+			var gap: int = absi(goal.x - cell.x) + absi(goal.y - cell.y)
+			var length: int = mini(3, gap)
+			if step.x != 0:
+				length = mini(length, absi(goal.x - cell.x)) if absi(goal.x - cell.x) > 0 else length
+			else:
+				length = mini(length, absi(goal.y - cell.y)) if absi(goal.y - cell.y) > 0 else length
+			path.append(cell + step * maxi(1, length))
+	return path
+
+## Turno dos inimigos (apos cada palavra confirmada). Ao alcancar uma palavra
+## o inimigo da um pulo e a destroi; se for a palavra atual, a partida acaba.
 func _enemy_turn() -> void:
-    if enemy_cell.x == -100:
-        return
-    var targets: Array[Vector2i] = []
-    for word in words:
-        if word["state"] == "solved":
-            targets.append_array(_cells(word))
-    if targets.is_empty():
-        return
-    var closest: Vector2i = targets[0]
-    var best: int = 99999
-    for p in targets:
-        var dist: int = absi(p.x - enemy_cell.x) + absi(p.y - enemy_cell.y)
-        if dist < best:
-            best = dist
-            closest = p
-    var dx: int = signi(closest.x - enemy_cell.x)
-    var dy: int = signi(closest.y - enemy_cell.y)
-    var step: Vector2i = Vector2i(dx, 0) if absi(closest.x - enemy_cell.x) >= absi(closest.y - enemy_cell.y) else Vector2i(0, dy)
-    enemy_cell += step
-    _update_enemy_visual()
-    # A palavra atual é a última confirmada. Colisão com ela encerra a partida.
-    # O inimigo continua perigoso mesmo se a palavra estiver em um cruzamento.
-    if last_solved_word >= 0 and last_solved_word < words.size():
-        var current_word: Dictionary = words[last_solved_word]
-        if current_word["state"] == "solved" and _cells(current_word).has(enemy_cell):
-            _show_result(false, "O inimigo alcançou sua palavra atual!")
-            return
-    for i in range(words.size()):
-        if words[i]["state"] == "solved" and _cells(words[i]).has(enemy_cell):
-            var word: Dictionary = words[i]
-            word["state"] = "destroyed"
-            words[i] = word
-            points = maxi(0, points - 75)
-            enemy_cell = Vector2i(-100, -100)
-            if is_instance_valid(enemy_node):
-                enemy_node.queue_free()
-            enemy_node = null
-            _message("Inimigo destruiu outra palavra! -75 pontos")
-            break
+	for enemy in enemies.duplicate():
+		if bool(enemy["decor"]) or game_over:
+			continue
+		var path: Array[Vector2i] = _enemy_path(enemy)
+		if path.is_empty():
+			if String(enemy["kind"]) == "jumper":
+				_animate_enemy_charge(enemy)
+			continue
+		var hops: Array[Vector2i] = []
+		var hit := Vector2i(999999, 999999)
+		var leap: bool = String(enemy["kind"]) == "jumper"
+		for step in path:
+			hops.append(step)
+			if solved_index.has(step):
+				hit = step
+				break
+		enemy["cell"] = hops.back()
+		if hit == Vector2i(999999, 999999):
+			_animate_enemy_hops(enemy, hops, leap)
+			continue
+		# Colisao: decide qual palavra sera destruida.
+		var hit_words: Array[int] = _solved_words_at_cell(hit)
+		var fatal: bool = hit_words.has(last_solved_word)
+		var victim: int = last_solved_word if fatal else hit_words[0]
+		var victim_cells: Array[Vector2i] = []
+		for c in _cells(words[victim]):
+			var shared: bool = false
+			for other in solved_index.get(c, []):
+				if int(other) != victim:
+					shared = true
+			if not shared:
+				victim_cells.append(c)
+		for c in victim_cells:
+			pending_destroy[c] = true
+		words[victim]["state"] = "destroyed"
+		if fatal:
+			game_over = true
+			_clear_preview(false)
+			_rebuild_word_index()
+		else:
+			points = maxi(0, points - 75)
+			run_stats["destroyed"] = int(run_stats["destroyed"]) + 1
+			_rebuild_word_index()
+			if preview_parent == victim:
+				_clear_preview(false)
+			_message(T("msg_enemy_destroyed"))
+		_animate_enemy_attack(enemy, hops, victim_cells, fatal)
 
-func _update_enemy_visual() -> void:
-    if is_instance_valid(enemy_node):
-        enemy_node.position = Vector3(enemy_cell.x * GAP, 0.72, enemy_cell.y * ROW_GAP)
+func _hop_tween(tw: Tween, node: Node3D, from: Vector3, to: Vector3, height: float, duration: float) -> void:
+	tw.tween_method(func(t: float) -> void:
+		node.position = from.lerp(to, t) + Vector3(0.0, sin(t * PI) * height, 0.0), 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE)
 
-func _draw_text(p: Vector2i, caption: String, color: Color, height: float, font_size: int = 78) -> void:
-    if not board.has(p):
-        return
-    var tile: MeshInstance3D = board[p]
-    var label: Label3D = tile.get_node_or_null("TileLabel") as Label3D
-    if label == null:
-        label = Label3D.new()
-        label.name = "TileLabel"
-        tile.add_child(label)
-        visual_nodes.append(label)
-    # Reutiliza o mesmo Label3D; atualizar a letra nao cria/destrói nos.
-    label.text = caption
-    label.font = game_font
-    label.font_size = font_size
-    label.pixel_size = 0.006
-    label.modulate = color
-    label.outline_size = 0
-    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    label.no_depth_test = true
-    label.position = Vector3(0.0, 0.16, 0.0)
+func _animate_enemy_hops(enemy: Dictionary, hops: Array[Vector2i], leap: bool) -> void:
+	var node: Node3D = enemy["node"]
+	var body: MeshInstance3D = enemy["body"]
+	var shadow: Node3D = enemy["shadow"]
+	enemy["busy"] = true
+	body.scale = Vector3.ONE
+	var tw := node.create_tween()
+	var from: Vector3 = node.position
+	for cell in hops:
+		var to: Vector3 = _enemy_world(cell)
+		_hop_tween(tw, node, from, to, 1.4 if leap else 0.35, 0.42 if leap else 0.2)
+		var target_shadow := Vector3(to.x, 0.115, to.z)
+		tw.parallel().tween_property(shadow, "position", target_shadow, 0.42 if leap else 0.2)
+		from = to
+	tw.tween_callback(func() -> void: enemy["busy"] = false)
 
-func _remove_tile_visual(p: Vector2i, node_name: String) -> void:
-    if not board.has(p):
-        return
-    var tile: MeshInstance3D = board[p]
-    var node: Node = tile.get_node_or_null(node_name)
-    if node == null:
-        return
-    visual_nodes.erase(node)
-    tile.remove_child(node)
-    node.queue_free()
+func _animate_enemy_charge(enemy: Dictionary) -> void:
+	var body: MeshInstance3D = enemy["body"]
+	var tw := body.create_tween()
+	tw.tween_property(body, "scale", Vector3(1.15, 0.6, 1.15), 0.2).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(body, "scale", Vector3(1.05, 0.8, 1.05), 0.3)
+	_toast(T("toast_jumper_charge"))
 
-func _set_pickup_icon_color(cell: Vector2i, icon_color: Color) -> void:
-    if not board.has(cell):
-        return
-    var tile: MeshInstance3D = board[cell]
-    var icon := tile.get_node_or_null("PickupIcon") as Sprite3D
-    if is_instance_valid(icon):
-        icon.modulate = icon_color
+func _animate_enemy_attack(enemy: Dictionary, hops: Array[Vector2i], victim_cells: Array[Vector2i], fatal: bool) -> void:
+	var node: Node3D = enemy["node"]
+	var body: MeshInstance3D = enemy["body"]
+	var shadow: Node3D = enemy["shadow"]
+	enemy["busy"] = true
+	enemies.erase(enemy)
+	var tw := node.create_tween()
+	var from: Vector3 = node.position
+	for i in range(hops.size() - 1):
+		var to: Vector3 = _enemy_world(hops[i])
+		_hop_tween(tw, node, from, to, 0.35, 0.2)
+		from = to
+	var land: Vector3 = _enemy_world(hops.back(), 0.36)
+	# Preparacao: o bloco se encolhe antes do pulo.
+	tw.tween_property(body, "scale", Vector3(1.25, 0.55, 1.25), 0.16).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(body, "scale", Vector3(0.85, 1.3, 0.85), 0.1)
+	_hop_tween(tw, node, from, land, 2.1, 0.55)
+	tw.parallel().tween_property(shadow, "position", Vector3(land.x, 0.115, land.z), 0.55)
+	tw.tween_property(body, "scale", Vector3(1.45, 0.45, 1.45), 0.08)
+	tw.tween_callback(func() -> void:
+		_play_word_destruction(victim_cells, hops.back())
+		_shake_camera(0.18))
+	tw.tween_property(body, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+	tw.tween_interval(0.25)
+	tw.tween_callback(func() -> void:
+		var dummy: Dictionary = enemy
+		enemies.append(dummy)
+		_remove_enemy(dummy, true))
+	if fatal:
+		tw.tween_interval(0.8)
+		tw.tween_callback(func() -> void: _show_result(false, T("reason_enemy")))
 
-# Os SVGs usam branco neutro; modulate aplica a cor atual da lateral do bloco.
-func _draw_pickup_icon(p: Vector2i, kind: String, icon_color: Color) -> void:
-    var icon_paths := {
-        "coin": "res://assets/icons/coin.svg",
-        "energy": "res://assets/icons/energy.svg",
-        "time": "res://assets/icons/time.svg",
-        "crown": "res://assets/icons/crown.svg",
-        "vision": "res://assets/icons/vision.svg",
-        "hint": "res://assets/icons/hint.svg"
-    }
-    if not icon_paths.has(kind) or not board.has(p):
-        return
-    var sprite: Sprite3D = board[p].get_node_or_null("PickupIcon") as Sprite3D
-    if sprite == null:
-        sprite = Sprite3D.new()
-        sprite.name = "PickupIcon"
-        sprite.pixel_size = 0.0035
-        sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-        sprite.no_depth_test = true
-        sprite.shaded = false
-        board[p].add_child(sprite)
-        sprite.position = Vector3(0.0, 0.16, 0.0)
-        visual_nodes.append(sprite)
-    var texture_path: String = String(icon_paths[kind])
-    var texture: Texture2D = load(texture_path) as Texture2D
-    if texture == null:
-        _remove_tile_visual(p, "PickupIcon")
-        return
-    sprite.texture = texture
-    sprite.modulate = icon_color
+## A palavra atingida fica vermelha, treme e se apaga letra por letra.
+func _play_word_destruction(cells: Array[Vector2i], impact: Vector2i) -> void:
+	board.ripple_area(impact, 4, -0.16, 0.05)
+	for i in range(cells.size()):
+		var c: Vector2i = cells[i]
+		var d: int = absi(c.x - impact.x) + absi(c.y - impact.y)
+		board.flash(c, DANGER, float(d) * 0.04, 0.4, true)
+	var timer := get_tree().create_timer(0.65)
+	timer.timeout.connect(func() -> void:
+		for i in range(cells.size()):
+			var c: Vector2i = cells[i]
+			pending_destroy.erase(c)
+			board.clear_flash(c)
+			fading_letters[c] = true
+			var d: int = absi(c.x - impact.x) + absi(c.y - impact.y)
+			pending_delays[c] = [float(d) * 0.06, 0.55]
+		_refresh_board())
 
-# O flash mistura a cor de acerto/erro com a cor original e desaparece suavemente.
-const WORD_FLASH_DURATION := 0.40
+func _shake_camera(strength: float) -> void:
+	var tw := camera.create_tween()
+	var base_h: float = camera.h_offset
+	for i in range(5):
+		tw.tween_property(camera, "h_offset", base_h + randf_range(-strength, strength), 0.04)
+	tw.tween_property(camera, "h_offset", base_h, 0.05)
 
-func _flash_strength(data: Dictionary) -> float:
-    var started_at: float = float(data.get("started_at", elapsed))
-    var progress: float = clampf((elapsed - started_at) / WORD_FLASH_DURATION, 0.0, 1.0)
-    if bool(data.get("persistent", false)):
-        # A cor cresce quando a onda chega e permanece totalmente aplicada.
-        var arrival_duration: float = maxf(0.01, float(data.get("arrival_duration", 0.28)))
-        var arrival: float = clampf((elapsed - started_at) / arrival_duration, 0.0, 1.0)
-        return arrival * arrival * (3.0 - 2.0 * arrival)
-    return 0.94 * pow(1.0 - progress, 1.75)
+# =============================================================================
+# 8. RENDERIZACAO: ESTADO DE CADA CASA -> BOARDVIEW
+# =============================================================================
+func _branch_side_directions(anchor_cell: Vector2i) -> Array[Vector2i]:
+	var seen: Dictionary = {}
+	var word_indices: Array[int] = _solved_words_at_cell(anchor_cell)
+	if word_indices.is_empty() and preview_parent >= 0 and preview_parent < words.size():
+		word_indices = [preview_parent]
+	for word_index in word_indices:
+		var axis: Vector2i = Vector2i(words[word_index]["dir"])
+		var perp: Vector2i = Vector2i(0, 1) if axis.x != 0 else Vector2i(1, 0)
+		seen[perp] = true
+		seen[-perp] = true
+	var directions: Array[Vector2i] = []
+	for key in seen.keys():
+		directions.append(key)
+	return directions
 
-func _flash_display_color(data: Dictionary) -> Color:
-    var base_color: Color = data.get("base", BASE)
-    var flash_color: Color = data.get("color", base_color)
-    return base_color.lerp(flash_color, _flash_strength(data))
+func _reveal_branch_corner_tiles(anchor_cell: Vector2i) -> void:
+	for side in _branch_side_directions(anchor_cell):
+		var side_cell: Vector2i = anchor_cell + side
+		if not board.has(side_cell):
+			_create_tile(side_cell, true)
 
-func _flash_display_skirt_color(data: Dictionary) -> Color:
-    var base_color: Color = data.get("base_skirt", SIDE_EMPTY)
-    var flash_color: Color = data.get("color", base_color).darkened(0.32)
-    return base_color.lerp(flash_color, _flash_strength(data))
+func _create_tile(cell: Vector2i, from_abyss_fast: bool = false) -> void:
+	var look: Array = _tile_look(cell, String(tile_state.get(cell, "base")), {})
+	if from_abyss_fast:
+		board.create(cell, look[0], look[1], look[2], 0.0, -0.65, 0.34)
+	elif emerge_until > clock:
+		var d: int = absi(cell.x - emerge_origin.x) + absi(cell.y - emerge_origin.y)
+		board.create(cell, look[0], look[1], look[2], minf(1.6, float(d) * 0.045))
+	else:
+		board.create(cell, look[0], look[1], look[2])
 
-func _flash_word(cells: Array[Vector2i], flash_color: Color, success_base: bool = false, spread_from: Vector2i = Vector2i(-999999, -999999), spread_delay: float = 0.0) -> void:
-    var started_at: float = elapsed
-    var spread_origin_index: int = cells.find(spread_from)
-    # Na onda final de vitoria, preserva exatamente a iluminacao que ja
-    # esta na tela. Nao limpa nem redesenha o tabuleiro antes do verde:
-    # a nova onda sera aplicada por cima da cor atual, sem passar pelo dourado.
-    var preserve_lit_base: bool = success_base and spread_origin_index >= 0
-    var preserved_colors: Dictionary = {}
-    if preserve_lit_base:
-        for p in cells:
-            if not board.has(p):
-                continue
-            var tile: MeshInstance3D = board[p]
-            var top_material: Material = tile.get_surface_override_material(0)
-            var skirt_node: MeshInstance3D = tile.get_node("Skirt") as MeshInstance3D
-            var skirt_material: Material = skirt_node.material_override
-            var top_color: Color = BASE
-            var skirt_color: Color = SIDE_EMPTY
-            if top_material is StandardMaterial3D:
-                top_color = (top_material as StandardMaterial3D).albedo_color
-            if skirt_material is StandardMaterial3D:
-                skirt_color = (skirt_material as StandardMaterial3D).albedo_color
-            preserved_colors[p] = {"top": top_color, "skirt": skirt_color}
-    else:
-        # Nas confirmacoes comuns, restaura primeiro o tabuleiro sem efeitos
-        # para capturar uma cor-base uniforme em todas as casas.
-        flash_cells.clear()
-        _refresh_board()
+## Cor do topo, cor da saia e altura de cada tipo de casa (mesma paleta do jogo).
+func _tile_look(p: Vector2i, kind: String, solved_cells: Dictionary) -> Array:
+	var top: Color = BASE
+	var skirt: Color = SIDE_EMPTY
+	var h: float = 0.0
+	match kind:
+		"solved":
+			top = SOLVED; skirt = SIDE_SOLVED; h = 0.015
+		"blocked_outer":
+			top = OUTER_TILE; skirt = OUTER_SKIRT; h = -0.01
+		"current_word":
+			top = CURRENT_WORD; skirt = CURRENT_WORD_SIDE; h = 0.03
+		"current_outer":
+			top = Color("#b59b45"); skirt = Color("#76632d"); h = 0.0
+		"outer_highlight":
+			top = Color("#aaa58f"); skirt = Color("#686451"); h = 0.0
+		"outer_empty":
+			top = OUTER_TILE; skirt = OUTER_SKIRT; h = -0.01
+		"preview":
+			top = Color("#e8e4cf"); skirt = SIDE_ACTIVE; h = 0.025
+		"draft":
+			top = Color("#aaa58f"); skirt = Color("#686451"); h = 0.0
+		"selected":
+			top = SELECTED; skirt = SIDE_ACTIVE; h = 0.045
+		"focus", "anchor_focus":
+			top = CURRENT_LETTER; skirt = SIDE_ACTIVE; h = 0.065
+		"side_option":
+			top = ACTIVE; skirt = SIDE_PREVIEW; h = 0.055
+		"exit":
+			top = EXIT_TOP; skirt = SIDE_EXIT; h = -0.16
+		"exit_lit":
+			top = EXIT_TOP; skirt = SIDE_EXIT; h = 0.015
+		"pickup_gold":
+			top = GOLD; skirt = Color("#a58b50"); h = 0.025
+		"pickup_blue":
+			top = Color("#79bac8"); skirt = Color("#436d7c"); h = 0.025
+		"pickup_scroll":
+			top = Color("#e3b27a"); skirt = Color("#94653a"); h = 0.025
+	return [top, skirt, h]
 
-    for cell_index in range(cells.size()):
-        var p: Vector2i = cells[cell_index]
-        var cell_started_at: float = started_at + spread_delay
-        if spread_origin_index >= 0:
-            # A onda verde parte da saida e avanca pelas letras vizinhas,
-            # mantendo cada bloco verde depois que a onda passa.
-            cell_started_at += float(absi(cell_index - spread_origin_index)) * 0.20
-        var base_color: Color = BASE
-        var base_skirt: Color = SIDE_EMPTY
-        if preserve_lit_base and preserved_colors.has(p):
-            var saved: Dictionary = preserved_colors[p]
-            base_color = saved.get("top", BASE)
-            base_skirt = saved.get("skirt", SIDE_EMPTY)
-        elif board.has(p):
-            var tile: MeshInstance3D = board[p]
-            var material: Material = tile.get_surface_override_material(0)
-            if material is StandardMaterial3D:
-                base_color = (material as StandardMaterial3D).albedo_color
-            var skirt_node: MeshInstance3D = tile.get_node("Skirt") as MeshInstance3D
-            var skirt_material: Material = skirt_node.material_override
-            if skirt_material is StandardMaterial3D:
-                base_skirt = (skirt_material as StandardMaterial3D).albedo_color
-        if success_base and spread_origin_index < 0:
-            # Confirmacoes comuns mantem a cor dourada antes de retornar ao lilas.
-            base_color = CURRENT_WORD if _inside_level(p) else OUTER_TILE
-            base_skirt = CURRENT_WORD_SIDE if _inside_level(p) else Color("#242936")
-        flash_cells[p] = {
-            "color": flash_color,
-            "base": base_color,
-            "base_skirt": base_skirt,
-            "started_at": cell_started_at,
-            "until": cell_started_at + WORD_FLASH_DURATION,
-            "arrival_duration": 0.23,
-            "persistent": success_base and spread_origin_index >= 0
-        }
-    _refresh_board()
+## Calcula o estado logico de cada casa e envia para o BoardView somente o
+## que mudou. Transicoes, ondas e atrasos sao definidos em pending_delays.
+func _refresh_board() -> void:
+	tile_state.clear()
+	var letters: Dictionary = {}
+	var solved_cells: Dictionary = {}
+	for word in words:
+		var state: String = word["state"]
+		if state == "destroyed" or state == "expired":
+			continue
+		var cells: Array[Vector2i] = _cells(word)
+		var answer: String = word["answer"]
+		for i in range(cells.size()):
+			var p: Vector2i = cells[i]
+			if state == "solved":
+				tile_state[p] = "blocked_outer" if level_mode and not _inside_level(p) else "solved"
+				solved_cells[p] = true
+				letters[p] = answer[i]
+	# Palavras destruidas aguardando o golpe do inimigo continuam visiveis.
+	for p in pending_destroy.keys():
+		if not tile_state.has(p):
+			tile_state[p] = "solved"
+			letters[p] = String(_letter_from_any_word(p))
+	# Rascunho visual: apenas as letras realmente digitadas na ancora atual.
+	if preview_parent >= 0 and preview_anchor >= 0 and mode != Mode.MENU:
+		var key: String = _draft_key(preview_parent, preview_anchor)
+		if drafts.has(key) and preview.is_empty():
+			var d: Vector2i = drafts[key].get("dir", Vector2i.ZERO)
+			var typed_draft: String = String(drafts[key].get("text", "")).to_upper()
+			if d != Vector2i.ZERO and typed_draft.length() > 1:
+				var start: Vector2i = _cells(words[preview_parent])[preview_anchor]
+				for j in range(typed_draft.length()):
+					var cell: Vector2i = start + d * j
+					if tile_state.get(cell, "") != "solved":
+						tile_state[cell] = "draft"
+						letters[cell] = typed_draft[j]
+	var typed: String = entry.text.strip_edges().to_upper()
+	if not preview.is_empty():
+		var cells: Array[Vector2i] = _cells(preview)
+		for i in range(cells.size()):
+			var p: Vector2i = cells[i]
+			if tile_state.get(p, "") != "blocked_outer":
+				tile_state[p] = "selected" if i < typed.length() else "preview"
+				if i < typed.length():
+					letters[p] = typed[i]
+	var focus_cell := Vector2i(999999, 999999)
+	if not preview.is_empty():
+		var focus_cells: Array[Vector2i] = _cells(preview)
+		focus_cell = focus_cells[mini(typed.length(), focus_cells.size() - 1)]
+	elif preview_parent >= 0 and preview_anchor >= 0 and preview_parent < words.size():
+		focus_cell = _cells(words[preview_parent])[preview_anchor]
+	var highlighted_parent: int = preview_parent if preview_parent >= 0 else last_solved_word
+	if highlighted_parent >= 0 and highlighted_parent < words.size() and words[highlighted_parent]["state"] == "solved":
+		for source_cell in _cells(words[highlighted_parent]):
+			var s: String = tile_state.get(source_cell, "")
+			if s == "solved":
+				tile_state[source_cell] = "current_word"
+			elif s == "blocked_outer":
+				tile_state[source_cell] = "current_outer"
+	if not preview.is_empty():
+		for preview_cell in _cells(preview):
+			if solved_cells.has(preview_cell):
+				tile_state[preview_cell] = "anchor_focus"
+	if tile_state.has(focus_cell) or board.has(focus_cell):
+		tile_state[focus_cell] = "focus"
+	# Blocos laterais: lados ainda livres para onde a palavra pode crescer.
+	if mode != Mode.MENU and preview_parent >= 0 and preview_parent < words.size() and preview_anchor >= 0:
+		var anchor_cell: Vector2i = _cells(words[preview_parent])[preview_anchor]
+		for side_dir in _branch_side_directions(anchor_cell):
+			if side_dir == preview_dir:
+				continue
+			var side_cell: Vector2i = anchor_cell + side_dir
+			if (level_mode and side_cell == exit_cell) or solved_cells.has(side_cell):
+				continue
+			if tile_state.get(side_cell, "base") in ["base", "preview"]:
+				tile_state[side_cell] = "side_option"
+	# Aplica no BoardView.
+	for raw in board.cells():
+		var p: Vector2i = raw
+		var kind: String = tile_state.get(p, "base")
+		var look_kind: String = kind
+		var inside: bool = _inside_level(p)
+		if level_mode and not inside:
+			if kind in ["selected", "preview", "focus", "anchor_focus", "draft"]:
+				look_kind = "outer_highlight"
+			elif kind == "base" or kind == "side_option":
+				look_kind = "outer_empty" if kind == "base" else "outer_highlight"
+		if kind == "base" and pickups.has(p):
+			var pk: String = pickups[p]
+			look_kind = "pickup_gold" if pk in ["coin", "crown"] else ("pickup_scroll" if pk == "scroll" else "pickup_blue")
+		if level_mode and p == exit_cell:
+			look_kind = "exit_lit" if letters.has(p) else "exit"
+		var look: Array = _tile_look(p, look_kind, solved_cells)
+		var delay: float = 0.0
+		var duration: float = 0.18
+		if pending_delays.has(p):
+			var timing: Array = pending_delays[p]
+			delay = float(timing[0])
+			duration = float(timing[1])
+		board.set_target(p, look[0], look[1], look[2], delay, duration)
+		var letter: String = String(letters.get(p, ""))
+		var tile = board.get_tile(p)
+		if tile != null and tile.letter != letter:
+			if letter.is_empty():
+				board.set_letter(p, "", TILE_LETTER, fading_letters.has(p))
+			else:
+				board.set_letter(p, letter, Color("#34313a") if kind == "draft" else TILE_LETTER)
+		var icon: String = String(pickups.get(p, "")) if kind == "base" or kind == "side_option" else ""
+		if level_mode and p == exit_cell:
+			icon = ""
+		if tile != null and tile.icon != icon:
+			board.set_icon(p, icon)
+		board.set_pulse(p, level_mode and p == exit_cell)
+	pending_delays.clear()
+	fading_letters.clear()
+	_update_hud()
 
-# A saida se comporta como um botao: afunda, libera uma onda e abre o resultado.
+func _letter_from_any_word(cell: Vector2i) -> String:
+	for i in range(words.size() - 1, -1, -1):
+		var cells: Array[Vector2i] = _cells(words[i])
+		var k: int = cells.find(cell)
+		if k >= 0:
+			return String(words[i]["answer"])[k]
+	return ""
+
+## Garante que existam blocos para tudo o que a camera enxerga. No Diario o
+## tabuleiro inteiro (todos os circulos) existe de uma vez; no Infinito e no
+## menu somente a area visivel, criada/descartada conforme a camera anda.
+func _sync_visible_board(force: bool = false) -> void:
+	if transition_busy and not force:
+		return
+	var view_size: Vector2 = get_viewport().get_visible_rect().size
+	var center: Vector2i = _screen_to_cell(view_size * 0.5)
+	var aspect: float = view_size.x / maxf(1.0, view_size.y)
+	var pitch_factor: float = maxf(0.85, sin(deg_to_rad(-CAMERA_PITCH)))
+	var radius := Vector2i(maxi(VISIBLE_RADIUS_X, ceili(camera.size * aspect / (2.0 * GAP)) + 3), maxi(VISIBLE_RADIUS_Y, ceili(camera.size / (2.0 * ROW_GAP * pitch_factor)) + 4))
+	if not force and center == visible_origin and radius == visible_radius and view_size == visible_view_size:
+		return
+	visible_origin = center
+	visible_radius = radius
+	visible_view_size = view_size
+	var needed: Dictionary = {}
+	if mode == Mode.DAILY:
+		for zone in zones:
+			for cell in _zone_cells(zone):
+				needed[cell] = true
+	else:
+		for y in range(center.y - radius.y, center.y + radius.y + 1):
+			for x in range(center.x - radius.x, center.x + radius.x + 1):
+				needed[Vector2i(x, y)] = true
+		if mode == Mode.INFINITE:
+			var c0 := Vector2i(floori(float(center.x - radius.x) / CHUNK), floori(float(center.y - radius.y) / CHUNK))
+			var c1 := Vector2i(floori(float(center.x + radius.x) / CHUNK), floori(float(center.y + radius.y) / CHUNK))
+			for cy in range(c0.y, c1.y + 1):
+				for cx in range(c0.x, c1.x + 1):
+					_generate_chunk(Vector2i(cx, cy))
+	for cell in occupied_cache.keys():
+		needed[cell] = true
+	for cell in pending_destroy.keys():
+		needed[cell] = true
+	if not preview.is_empty():
+		for cell in _cells(preview):
+			needed[cell] = true
+	if mode != Mode.MENU and preview_parent >= 0 and preview_parent < words.size() and preview_anchor >= 0:
+		var anchor_cell: Vector2i = _cells(words[preview_parent])[preview_anchor]
+		for side in _branch_side_directions(anchor_cell):
+			needed[anchor_cell + side] = true
+	for raw in board.cells():
+		var p: Vector2i = raw
+		if not needed.has(p):
+			var outer: bool = level_mode and not _inside_level(p)
+			if outer:
+				board.remove(p, true, 0.0, 0.72)
+			else:
+				board.remove(p)
+	var created: bool = false
+	for p in needed.keys():
+		if not board.has(p):
+			var outer_new: bool = level_mode and not _inside_level(p)
+			_create_tile(p, outer_new)
+			created = true
+	if created and not force:
+		_refresh_board()
+
+# =============================================================================
+# 9. ETAPAS DO DIARIO, RESULTADO, PLACARES E COMPARTILHAMENTO
+# =============================================================================
+func _stage_penalty() -> int:
+	return int(stage_elapsed) * (2 + _progression_level())
+
+func _display_score() -> int:
+	if mode == Mode.DAILY:
+		return maxi(0, points - time_penalty_banked - _stage_penalty())
+	return points
+
+## A saida funciona como um botao: afunda, libera uma onda e abre a proxima etapa.
 func _finish_at_portal() -> void:
-    if game_over:
-        return
-    # Centraliza a camera na letra da saida antes da animacao de vitoria.
-    camera_pan_offset = Vector2.ZERO
-    camera_target = Vector3(float(exit_cell.x) * GAP, 25.0, float(exit_cell.y) * ROW_GAP + CAMERA_BACK_OFFSET)
-    game_over = true
-    _refresh_board()
-    var current_epoch: int = round_epoch
-    var animation := create_tween().set_parallel(true)
-    for p in board.keys():
-        var distance: int = absi(p.x - exit_cell.x) + absi(p.y - exit_cell.y)
-        if distance > 6:
-            continue
-        var tile: MeshInstance3D = board[p]
-        var start_y: float = tile.position.y
-        var lag: float = float(distance) * 0.07
-        var press: float = 0.12 if distance == 0 else 0.035
-        var rise: float = 0.035 if distance == 0 else 0.05
-        animation.tween_property(tile, "position:y", start_y - press, 0.13).set_delay(lag).set_trans(Tween.TRANS_SINE)
-        animation.tween_property(tile, "position:y", start_y + rise, 0.20).set_delay(lag + 0.13).set_trans(Tween.TRANS_SINE)
-        animation.tween_property(tile, "position:y", start_y, 0.22).set_delay(lag + 0.33).set_trans(Tween.TRANS_SINE)
-        if distance == 0:
-            animation.tween_property(tile, "scale", Vector3(1.08, 0.70, 1.08), 0.13).set_trans(Tween.TRANS_SINE)
-            animation.tween_property(tile, "scale", Vector3.ONE, 0.30).set_delay(0.13).set_trans(Tween.TRANS_BACK)
-    animation.tween_callback(func() -> void:
-        if round_epoch != current_epoch:
-            return
-        if level_number < CAMPAIGN_LEVELS:
-            _advance_diary_stage()
-        else:
-            _show_result(true, "Você concluiu a jornada do Diário!")
-    ).set_delay(2.15)
+	game_over = true
+	stage_records.append({"stage": level_number, "crowns": crowns, "completed": true, "time": int(stage_elapsed)})
+	time_penalty_banked += _stage_penalty()
+	stage_elapsed = 0.0
+	board.ripple(exit_cell, 0.25, -0.14)
+	board.ripple_area(exit_cell, 7, 0.07, 0.07)
+	var epoch_words: int = words.size()
+	var timer := get_tree().create_timer(2.15)
+	timer.timeout.connect(func() -> void:
+		if mode != Mode.DAILY or words.size() != epoch_words:
+			return
+		if level_number < CAMPAIGN_LEVELS:
+			_advance_diary_stage()
+		else:
+			_show_result(true, T("reason_daily_done")))
 
+## Em vez de recomecar, o tabuleiro cresce: um circulo maior se abre a partir
+## da palavra que tocou a saida. Palavras e circulos antigos permanecem.
 func _advance_diary_stage() -> void:
-    if not level_mode or level_number >= CAMPAIGN_LEVELS or last_solved_word < 0 or last_solved_word >= words.size():
-        _show_result(true, "Você concluiu a jornada do Diário!")
-        return
-    var carried_word: Dictionary = words[last_solved_word].duplicate(true)
-    carried_word["state"] = "solved"
-    carried_word["spawned"] = false
-    var carried_cells: Array[Vector2i] = _cells(carried_word)
-    var carried_anchor: Vector2i = carried_cells[carried_cells.size() / 2]
-    completed_levels.append({"level": level_number, "crowns": crowns, "points": points})
-    var previous_capacity: int = _energy_capacity()
+	var carried: Dictionary = words[last_solved_word]
+	var carried_cells: Array[Vector2i] = _cells(carried)
+	var center: Vector2i = carried_cells[carried_cells.size() / 2]
+	var previous_capacity: int = _energy_capacity()
+	level_number += 1
+	zones.append({"center": center, "radius": float(STAGE_RADII[level_number - 1])})
+	_clear_enemies()
+	_clear_preview(false)
+	drafts.clear()
+	preferred_branch_direction = Vector2i.ZERO
+	current_category = String(carried.get("category", current_category))
+	energy = mini(_energy_capacity(), energy + maxi(1, _energy_capacity() - previous_capacity))
+	exit_cell = Vector2i(999999, 999999)
+	_begin_stage()
+	game_over = false
+	emerge_origin = center
+	emerge_until = clock + 2.6
+	_sync_visible_board(true)
+	_refresh_board()
+	var keep_word: int = last_solved_word
+	last_solved_word = -1
+	_select_anchor(keep_word, carried_cells.size() / 2)
+	camera_pan_offset = Vector2.ZERO
+	camera_target = _camera_for_cell(center)
+	var normal: float = _normal_camera_size()
+	camera_size_override = normal
+	var tw := create_tween()
+	tw.tween_property(self, "camera_size_override", _zone_fit_size(_current_zone()), 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(1.15)
+	tw.tween_property(self, "camera_size_override", normal, 2.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void: camera_size_override = -1.0)
+	_toast(T("toast_stage") % [level_number, CAMPAIGN_LEVELS])
+	_message(T("msg_stage") % [level_number, String(carried["answer"])])
+	if not practice:
+		stats.save_daily_progress(lang, _daily_progress(false))
+	_analytics_event("level_start", {"level": level_number})
 
-    # Captura a aparencia atual apenas como ponto de partida da onda; os dados
-    # das palavras antigas nao sao carregados para o novo estagio.
-    stage_wave_start_colors.clear()
-    for existing_cell in board.keys():
-        var existing_tile: MeshInstance3D = board[existing_cell]
-        var existing_top: Color = BASE
-        var existing_skirt: Color = SIDE_EMPTY
-        var existing_top_material: Material = existing_tile.get_surface_override_material(0)
-        var existing_skirt_material: Material = (existing_tile.get_node("Skirt") as MeshInstance3D).material_override
-        if existing_top_material is StandardMaterial3D:
-            existing_top = (existing_top_material as StandardMaterial3D).albedo_color
-        if existing_skirt_material is StandardMaterial3D:
-            existing_skirt = (existing_skirt_material as StandardMaterial3D).albedo_color
-        stage_wave_start_colors[existing_cell] = {"top": existing_top, "skirt": existing_skirt, "height": existing_tile.position.y}
-    # A palavra-ancora permanece nas mesmas coordenadas; o novo limite
-    # cresce ao redor dela, sem conservar as outras palavras antigas.
-    level_origin = carried_anchor
-    # A ancora continua sendo a palavra atual ate a primeira nova confirmacao.
-    stage_anchor_idle = false
-    stage_open_tiles.clear()
-    stage_fall_tiles.clear()
-    if is_instance_valid(enemy_node):
-        enemy_node.queue_free()
-    enemy_node = null
-    level_number += 1
-    words.clear()
-    words.append(carried_word)
-    used.clear()
-    used[String(carried_word["answer"])] = true
-    pickups.clear()
-    fixed_branch_answers.clear()
-    drafts.clear()
-    preview.clear()
-    chosen = -1
-    last_solved_word = 0
-    preview_parent = -1
-    preview_anchor = -1
-    preview_dir = Vector2i.ZERO
-    preview_choices.clear()
-    preview_choice_index = 0
-    preferred_branch_direction = Vector2i.ZERO
-    last_navigation_arrow = Vector2i.ZERO
-    current_category = String(carried_word.get("category", "GERAL"))
-    crowns = 0
-    hints_remaining = HINTS_PER_LEVEL
-    energy = mini(_energy_capacity(), energy + maxi(1, _energy_capacity() - previous_capacity))
-    combo = 0
-    elapsed = 0.0
-    path_time = STORY_MAP_TIME
-    regen = 0.0
-    map_vision_moves = 0
-    typed_buffer = ""
-    _assign_entry("")
-    entry.release_focus()
-    flash_cells.clear()
-    word_fade_cells.clear()
-    direction_fade_cells.clear()
-    direction_transition_cells.clear()
-    direction_transition_order.clear()
-    tile_state.clear()
-    tile_target_heights.clear()
-    tile_pedestals.clear()
-    round_epoch += 1
-    game_over = false
-    _plan_level()
-    _place_campaign_objectives()
-    _place_level_resources()
-    if _progression_level() >= 7:
-        _spawn_enemy()
+func _daily_progress(victory: bool) -> Dictionary:
+	var stage_list: Array = []
+	for record in stage_records:
+		stage_list.append({"crowns": int(record["crowns"]), "completed": bool(record["completed"])})
+	if not victory and stage_list.size() < level_number:
+		stage_list.append({"crowns": crowns, "completed": false})
+	var penalty: int = time_penalty_banked + (0 if victory else _stage_penalty())
+	var bonus: int = energy * ENERGY_FINISH_BONUS if victory else 0
+	return {
+		"victory": victory, "stage": level_number, "score": maxi(0, points + bonus - penalty),
+		"points": points, "bonus": bonus, "penalty": penalty,
+		"words": int(run_stats.get("words", 0)), "crossings": int(run_stats.get("crossings", 0)),
+		"crowns": int(run_stats.get("crowns", 0)), "coins": int(run_stats.get("coins", 0)),
+		"time": int(elapsed), "hints": int(run_stats.get("hints_used", 0)),
+		"destroyed": int(run_stats.get("destroyed", 0)), "max_combo": int(run_stats.get("max_combo", 0)),
+		"energy": energy, "stages": stage_list, "number": StatsStore.puzzle_number(), "lang": lang,
+	}
 
-    wave_origin = carried_anchor
-    wave_started_at = elapsed
-    wave_sequence += 1
-    stage_wave_active = true
-    stage_wave_remaining = 4.8
-    camera_pan_offset = Vector2.ZERO
-    _focus_word(carried_word)
-    camera_zoom_factor = 1.0
-    var screen: Vector2 = get_viewport().get_visible_rect().size
-    var normal_size: float = _campaign_camera_base_size(screen.x > screen.y)
-    camera.size = normal_size
-    # A camera se afasta para mostrar somente a nova area jogavel.
-    # O espaco externo permanece vazio, sem geometria de cenario.
-    var expanded_size: float = _campaign_intro_camera_size(screen.x > screen.y)
-    # Carrega a malha inteira enquanto a camera esta afastada; depois ela
-    # volta ao zoom normal sem descartar os blocos que acabou de revelar.
-    camera.size = expanded_size
-    _sync_visible_board(true)
-    camera.size = normal_size
-    var camera_tween := create_tween()
-    camera_tween.tween_property(camera, "size", expanded_size, 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    camera_tween.tween_interval(1.15)
-    camera_tween.tween_property(camera, "size", normal_size, 2.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    _layout_hud()
-    # Recalcula todos os tiles com o estado do novo estagio, removendo
-    # letras e cores herdadas; apenas a palavra carregada permanece logica.
-    # O sync da camera atualiza apenas tiles novos, por isso nao basta sozinho.
-    _refresh_board()
-    var cells_to_reveal: Array[Vector2i] = []
-    for cell in board.keys():
-        cells_to_reveal.append(cell)
-    _queue_stage_open_tiles(cells_to_reveal)
-    stage_wave_start_colors.clear()
-    _message("Etapa %d: a jornada continua a partir de %s!" % [level_number, String(carried_word["answer"])])
+func _show_result(victory: bool, reason: String) -> void:
+	if not result_data.is_empty():
+		return
+	game_over = true
+	var data: Dictionary
+	if mode == Mode.DAILY:
+		data = _daily_progress(victory)
+		data["practice"] = practice
+		if not practice:
+			stats.record_daily(lang, data)
+	else:
+		data = {"victory": false, "score": points, "words": int(run_stats["words"]), "crossings": int(run_stats["crossings"]),
+			"crowns": int(run_stats["crowns"]), "coins": int(run_stats["coins"]), "time": int(elapsed),
+			"hints": int(run_stats["hints_used"]), "destroyed": int(run_stats["destroyed"]),
+			"max_combo": int(run_stats["max_combo"]), "distance": int(run_stats["distance"]),
+			"targets": int(run_stats["targets"]), "lang": lang}
+		data["record"] = stats.record_infinite(lang, data)
+	data["reason"] = reason
+	data["mode"] = "daily" if mode == Mode.DAILY else "infinite"
+	result_data = data
+	_analytics_event("game_end", {"level": level_number, "score": int(data["score"]), "victory": victory, "words": int(data["words"]), "practice": practice})
+	_show_trail_camera()
+	var timer := get_tree().create_timer(0.9)
+	timer.timeout.connect(func() -> void: _build_result_panel(data))
 
+## Afasta a camera para mostrar o rastro inteiro: os circulos e as palavras.
+func _show_trail_camera() -> void:
+	var min_c := Vector2(INF, INF)
+	var max_c := Vector2(-INF, -INF)
+	var points_list: Array[Vector2] = []
+	for zone in zones:
+		var c: Vector2i = zone["center"]
+		var r: float = float(zone["radius"])
+		points_list.append(Vector2(c) - Vector2(r, r))
+		points_list.append(Vector2(c) + Vector2(r, r))
+	for cell in occupied_cache.keys():
+		points_list.append(Vector2(cell))
+	if points_list.is_empty():
+		return
+	for p in points_list:
+		min_c = min_c.min(p)
+		max_c = max_c.max(p)
+	var mid: Vector2 = (min_c + max_c) * 0.5
+	camera_pan_offset = Vector2.ZERO
+	camera_target = Vector3(mid.x * GAP, 25.0, mid.y * ROW_GAP + CAMERA_BACK_OFFSET)
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = view.x / maxf(1.0, view.y)
+	var span: Vector2 = max_c - min_c + Vector2(2, 2)
+	var fit: float = maxf(span.y * ROW_GAP * sin(deg_to_rad(-CAMERA_PITCH)), span.x * GAP / maxf(0.4, aspect)) * 1.15
+	var tw := create_tween()
+	tw.tween_property(self, "camera_size_override", clampf(fit, _normal_camera_size(), 90.0), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	camera_zoom_factor = 1.0
+	_sync_visible_board(true)
+	_refresh_board()
 
-func _try_tap_branch_arrow(screen_pos: Vector2) -> bool:
-    if preview_parent < 0 or preview_parent >= words.size() or preview_anchor < 0:
-        return false
-    var parent_cells: Array[Vector2i] = _cells(words[preview_parent])
-    if preview_anchor >= parent_cells.size():
-        return false
-    var anchor: Vector2i = parent_cells[preview_anchor]
-    # Em um canto (ancora que cruza duas palavras), isto cobre os lados de
-    # ambas, nao so o eixo da palavra "pai" atual.
-    for side in _branch_side_directions(anchor):
-        if camera.unproject_position(Vector3((float(anchor.x) + float(side.x)) * GAP, 0.5, (float(anchor.y) + float(side.y)) * ROW_GAP)).distance_to(screen_pos) < 38.0:
-            _apply_direction(side)
-            return true
-    return false
+func _share_text(data: Dictionary) -> String:
+	var flag: String = "🇧🇷" if String(data.get("lang", lang)) == "pt" else "🇺🇸"
+	var lines: PackedStringArray = []
+	if String(data.get("mode", "daily")) == "daily":
+		lines.append("Across Words #%d %s%s" % [int(data.get("number", 1)), flag, (" (" + T("practice_tag") + ")") if bool(data.get("practice", false)) else ""])
+		if bool(data.get("victory", false)):
+			lines.append("🏆 " + T("share_won"))
+		else:
+			lines.append("🧱 " + T("share_lost") % [int(data.get("stage", 1)), CAMPAIGN_LEVELS])
+		lines.append("⭐ %s %s · ⏱️ %s" % [_format_int(int(data.get("score", 0))), T("share_points"), _format_clock(int(data.get("time", 0)))])
+		var stage_list: Array = data.get("stages", [])
+		var numbers := ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"]
+		for i in range(CAMPAIGN_LEVELS):
+			var line: String = numbers[i] + " "
+			if i < stage_list.size():
+				var rec: Dictionary = stage_list[i]
+				var crown_count: int = int(rec.get("crowns", 0))
+				for k in range(3):
+					line += "👑" if k < crown_count else "⬛"
+				line += " ✅" if bool(rec.get("completed", false)) else " ❌"
+			else:
+				line += "▫️▫️▫️"
+			lines.append(line)
+		lines.append("✏️ %d %s · ✖️ %d %s" % [int(data.get("words", 0)), T("share_words"), int(data.get("crossings", 0)), T("share_crossings")])
+	else:
+		lines.append("Across Words ∞ %s" % flag)
+		lines.append("⭐ %s %s · ✏️ %d %s" % [_format_int(int(data.get("score", 0))), T("share_points"), int(data.get("words", 0)), T("share_words")])
+		lines.append("✖️ %d %s · 🧭 %d · 📜 %d" % [int(data.get("crossings", 0)), T("share_crossings"), int(data.get("distance", 0)), int(data.get("targets", 0))])
+		lines.append("👑 %d · ⏱️ %s" % [int(data.get("crowns", 0)), _format_clock(int(data.get("time", 0)))])
+	lines.append(SITE_URL)
+	return "\n".join(lines)
 
-func _queue_stage_open_tiles(cells: Array[Vector2i], from_abyss: bool = false) -> void:
-    # A onda usa o estado FINAL ja calculado pelo _refresh_board. Assim,
-    # cada casa vai diretamente da aparencia anterior para seu destino real:
-    # palavras, origem, portal, recursos e blocos azuis sao respeitados.
-    # O indice evita procurar cada casa em toda a lista (custo quadratico).
-    var queued_cells: Dictionary = {}
-    for queued in stage_open_tiles:
-        queued_cells[queued["cell"]] = true
-    for cell in cells:
-        if not board.has(cell):
-            continue
-        var tile: MeshInstance3D = board[cell]
-        var target_top: Color = BASE
-        var target_skirt: Color = SIDE_EMPTY
-        var top_material: Material = tile.get_surface_override_material(0)
-        var skirt_material: Material = (tile.get_node("Skirt") as MeshInstance3D).material_override
-        if top_material is StandardMaterial3D:
-            target_top = (top_material as StandardMaterial3D).albedo_color
-        if skirt_material is StandardMaterial3D:
-            target_skirt = (skirt_material as StandardMaterial3D).albedo_color
-        var target_height: float = float(tile_target_heights.get(cell, 0.0))
-        # Blocos novos nascem abaixo do plano; o abismo nao possui geometria
-        # nem cor de cenario visivel.
-        var from_top: Color = target_top
-        var from_skirt: Color = target_skirt
-        # Para a revelacao externa, inicia perto do plano visivel: a camera
-        # inclinada escondia o bloco por tempo demais quando nascia a -2.6.
-        var from_height: float = -0.65 if from_abyss else -2.6
-        # Mais rapido que a onda entre etapas: a casa externa deve
-        # acompanhar a selecao do jogador sem parecer atrasada.
-        var opening_duration: float = 0.34 if from_abyss else 1.05
-        if not from_abyss and stage_wave_start_colors.has(cell):
-            var start_data: Dictionary = stage_wave_start_colors[cell]
-            from_top = start_data.get("top", target_top)
-            from_skirt = start_data.get("skirt", target_skirt)
-            from_height = float(start_data.get("height", tile.position.y))
-        if queued_cells.has(cell):
-            continue
-        # Cada bloco recebe materiais proprios UMA vez. Durante a onda,
-        # somente albedo_color e alterado; nao criamos milhares de materiais
-        # novos por segundo para cada cor intermediaria.
-        var top_mat: StandardMaterial3D = (_material_cached("tile_open_start_" + from_top.to_html(), from_top).duplicate() as StandardMaterial3D)
-        var edge_mat: StandardMaterial3D = (_material_cached("tile_open_start_edge_" + from_top.to_html(), from_top.darkened(0.22)).duplicate() as StandardMaterial3D)
-        var skirt_mat: StandardMaterial3D = (_material_cached("skirt_open_start_" + from_skirt.to_html(), from_skirt).duplicate() as StandardMaterial3D)
-        tile.set_surface_override_material(0, top_mat)
-        tile.set_surface_override_material(1, edge_mat)
-        (tile.get_node("Skirt") as MeshInstance3D).material_override = skirt_mat
-        if pickups.has(cell):
-            _set_pickup_icon_color(cell, from_skirt)
-        tile.position.y = from_height
-        var cell_distance: int = absi(cell.x - wave_origin.x) + absi(cell.y - wave_origin.y)
-        # Blocos externos acompanham a selecao/digitacao imediatamente;
-        # somente a onda entre etapas conserva o atraso espacial.
-        var wave_delay: float = 0.0 if from_abyss else minf(1.8, float(cell_distance) * 0.045)
-        stage_open_tiles.append({
-            "node": tile, "cell": cell,
-            "from_top": from_top, "from_skirt": from_skirt, "from_height": from_height,
-            "target_top": target_top, "target_skirt": target_skirt, "target_height": target_height,
-            "duration": opening_duration,
-            "start_at": (wave_started_at if not from_abyss else elapsed) + wave_delay,
-            "top_material": top_mat, "edge_material": edge_mat, "skirt_material": skirt_mat
-        })
-        queued_cells[cell] = true
+func _share(text: String) -> void:
+	DisplayServer.clipboard_set(text)
+	if OS.has_feature("web"):
+		var payload: String = JSON.stringify(text)
+		JavaScriptBridge.eval("(function(t){try{if(navigator.share&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)){navigator.share({text:t}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(t);}}catch(e){}})(" + payload + ");", true)
+	_toast(T("toast_copied"))
+	_analytics_event("share", {"mode": String(result_data.get("mode", "daily"))})
 
+func _format_clock(seconds: int) -> String:
+	seconds = maxi(0, seconds)
+	if seconds >= 3600:
+		return "%d:%02d:%02d" % [seconds / 3600, (seconds / 60) % 60, seconds % 60]
+	return "%d:%02d" % [seconds / 60, seconds % 60]
 
+func _format_int(value: int) -> String:
+	var s: String = str(absi(value))
+	var out: String = ""
+	while s.length() > 3:
+		out = (" " if lang == "pt" else ",") + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if value < 0 else "") + s + out
 
-func _create_board_tile(cell: Vector2i) -> MeshInstance3D:
-    # Se a casa esta em processo de queda e volta a ser necessaria, recupera
-    # o mesmo node em vez de criar uma duplicata ou deixa-lo cair em paralelo.
-    for fall_index in range(stage_fall_tiles.size() - 1, -1, -1):
-        var fall_data: Dictionary = stage_fall_tiles[fall_index]
-        if fall_data.get("cell", Vector2i(-999, -999)) == cell:
-            var falling_node: MeshInstance3D = fall_data["node"]
-            stage_fall_tiles.remove_at(fall_index)
-            board[cell] = falling_node
-            tile_visual_signatures.erase(cell)
-            tile_target_heights.erase(cell)
-            return falling_node
-    var tile := MeshInstance3D.new()
-    tile.mesh = shared_tile_mesh
-    tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    tile.set_surface_override_material(0, _material_cached("tile_base", BASE))
-    tile.set_surface_override_material(1, _material_cached("tile_base_side", BASE.darkened(0.20)))
-    tile.position = Vector3(cell.x * GAP, 0.0, cell.y * ROW_GAP)
-    var skirt := MeshInstance3D.new()
-    skirt.name = "Skirt"
-    skirt.mesh = shared_skirt_mesh
-    skirt.position.y = -0.16
-    skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    skirt.material_override = _material_cached("side_empty", SIDE_EMPTY)
-    tile.add_child(skirt)
-    add_child(tile)
-    board[cell] = tile
-    return tile
+func _analytics_event(event_name: String, properties: Dictionary = {}) -> void:
+	if not OS.has_feature("web"):
+		return
+	# Somente dados agregados; nunca envia palavras digitadas ou dados pessoais.
+	var payload: Dictionary = properties.duplicate()
+	payload["game_mode"] = "daily" if mode == Mode.DAILY else ("infinite" if mode == Mode.INFINITE else "menu")
+	payload["language"] = lang
+	JavaScriptBridge.eval("if (typeof window.awTrack === 'function') window.awTrack(" + JSON.stringify(event_name) + ", " + JSON.stringify(payload) + ");", true)
 
-func _remove_board_tile_for_static(cell: Vector2i) -> void:
-    if not board.has(cell):
-        return
-    var tile: MeshInstance3D = board[cell]
-    for child in tile.get_children():
-        if visual_nodes.has(child):
-            visual_nodes.erase(child)
-    tile.queue_free()
-    board.erase(cell)
-    tile_target_heights.erase(cell)
-    tile_visual_signatures.erase(cell)
+# =============================================================================
+# 10. INTERFACE: HUD, MENU, PAINEIS, TUTORIAL E PLACAR
+# =============================================================================
+var hud_layer: CanvasLayer
+var menu_layer: CanvasLayer
+var toast_layer: CanvasLayer
+var toast_tween: Tween
 
-func _refresh_board(cells_to_update: Array[Vector2i] = []) -> void:
-    # O estado logico e recalculado, mas a geometria/labels existentes sao
-    # preservados. Em movimento de camera, somente os tiles recem-criados
-    # precisam receber sua representacao visual.
-    var previous_tile_state: Dictionary = tile_state.duplicate()
-    tile_state.clear()
-    var letters: Dictionary = {}
-    var solved_cells: Dictionary = {}
-    for word in words:
-        if word["state"] == "destroyed" or word["state"] == "expired":
-            continue
-        var cells: Array[Vector2i] = _cells(word)
-        var answer: String = word["answer"]
-        for i in range(cells.size()):
-            var p: Vector2i = cells[i]
-            if word["state"] == "solved":
-                # Letras confirmadas fora da area jogavel ficam bloqueadas
-                # permanentemente, mantendo a letra sobre o bloco azul-escuro.
-                tile_state[p] = "blocked_outer" if level_mode and not _inside_level(p) else "solved"
-                solved_cells[p] = true
-                letters[p] = answer[i]
-            elif not tile_state.has(p):
-                tile_state[p] = "active"
-    # Uma única orientação visual por âncora. Ao inverter, a prévia antiga desaparece.
-    # Outros rascunhos (em outras letras) permanecem até uma confirmação.
-    for key in drafts.keys():
-        var parts: PackedStringArray = String(key).split(":")
-        if parts.size() != 2:
-            continue
-        var pidx: int = int(parts[0])
-        var anchor: int = int(parts[1])
-        if pidx < 0 or pidx >= words.size() or anchor < 0 or anchor >= _cells(words[pidx]).size():
-            continue
-        # Rascunhos antigos ficam salvos para restauracao, mas apenas a
-        # ancora atualmente selecionada pode aparecer no tabuleiro.
-        if pidx != preview_parent or anchor != preview_anchor:
-            continue
-        var d: Vector2i = drafts[key].get("dir", Vector2i.ZERO)
-        if d == Vector2i.ZERO:
-            continue
-        var start: Vector2i = _cells(words[pidx])[anchor]
-        var typed: String = String(drafts[key].get("text", "")).to_upper()
-        # So considera rascunho visual quando o jogador realmente digitou
-        # alem da letra de cruzamento. A palavra inteira fica mais discreta.
-        if typed.length() <= 1:
-            continue
-        # O rascunho visual acompanha somente as letras realmente digitadas.
-        # A resposta sugerida completa pertence a pre-visualizacao, nao deve
-        # criar blocos extras depois do limite da palavra.
-        for j in range(typed.length()):
-            var cell: Vector2i = start + d * j
-            if tile_state.get(cell, "") != "solved":
-                tile_state[cell] = "draft"
-                letters[cell] = typed[j]
-    if chosen >= 0 and chosen < words.size() and words[chosen]["state"] == "active":
-        var initial_cells: Array[Vector2i] = _cells(words[chosen])
-        var entered: String = entry.text.strip_edges().to_upper()
-        for i in range(initial_cells.size()):
-            var p: Vector2i = initial_cells[i]
-            if tile_state.get(p, "") != "solved":
-                tile_state[p] = "selected"
-                if i < entered.length():
-                    letters[p] = entered[i]
-    if not preview.is_empty():
-        var cells: Array[Vector2i] = _cells(preview)
-        var typed: String = entry.text.strip_edges().to_upper()
-        for i in range(cells.size()):
-            var p: Vector2i = cells[i]
-            # A trilha em montagem tem prioridade visual sobre palavras antigas
-            # que cruzem suas casas. Sem isso, essas casas permanecem lilas.
-            if tile_state.get(p, "") != "blocked_outer":
-                tile_state[p] = "selected" if i < typed.length() else "preview"
-                if i < typed.length():
-                    letters[p] = typed[i]
-    # Realce da proxima letra a digitar, diretamente no tabuleiro.
-    var focus_cell: Vector2i = Vector2i(999999, 999999)
-    var focus_cells: Array[Vector2i] = []
-    if not preview.is_empty():
-        focus_cells = _cells(preview)
-    elif chosen >= 0 and chosen < words.size() and words[chosen]["state"] == "active":
-        focus_cells = _cells(words[chosen])
-    if not focus_cells.is_empty():
-        var next_index: int = mini(entry.text.length(), focus_cells.size() - 1)
-        focus_cell = focus_cells[next_index]
-    elif preview_parent >= 0 and preview_anchor >= 0:
-        focus_cell = _cells(words[preview_parent])[preview_anchor]
-    # Marca TODAS as letras da palavra que pode gerar o proximo ramo.
-    # Palavras anteriores permanecem no tabuleiro, mas sem este destaque.
-    var highlighted_parent: int = preview_parent if preview_parent >= 0 else last_solved_word
-    if highlighted_parent >= 0 and highlighted_parent < words.size():
-        var source_word: Dictionary = words[highlighted_parent]
-        if source_word["state"] == "solved":
-            for source_cell in _cells(source_word):
-                if board.has(source_cell) and tile_state.get(source_cell, "") == "solved":
-                    tile_state[source_cell] = "current_word"
-    # Durante a digitacao, ilumina somente as casas da palavra proposta
-    # que tambem pertencem a palavras ja resolvidas. A primeira letra nao
-    # recebe destaque especial so por ser a origem da palavra.
-    if not preview.is_empty():
-        var preview_cells: Array[Vector2i] = _cells(preview)
-        for preview_cell in preview_cells:
-            # solved_cells ja mapeia exatamente as casas de palavras com
-            # state == "solved" (montado no loop acima), entao uma consulta
-            # O(1) substitui a varredura O(palavras) que havia aqui antes.
-            if solved_cells.has(preview_cell) and board.has(preview_cell):
-                tile_state[preview_cell] = "anchor_focus"
-    if board.has(focus_cell):
-        tile_state[focus_cell] = "focus"
-    # Cada lado vazio que ainda nao e a previa atual mostra um bloco oliva.
-    # Numa casa comum isso da no mesmo UNICO bloco de antes; num canto (a
-    # ancora cruza duas palavras), os dois cantos sem letra ficam marcados,
-    # em vez de depender de um unico lado "oposto" fixo que podia cair
-    # exatamente sobre uma letra ja existente da outra palavra.
-    if preview_parent >= 0 and preview_parent < words.size() and preview_anchor >= 0:
-        var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
-        if preview_anchor < anchor_cells.size():
-            var anchor_cell: Vector2i = anchor_cells[preview_anchor]
-            for side_dir in _branch_side_directions(anchor_cell):
-                if side_dir == preview_dir:
-                    continue
-                var side_cell: Vector2i = anchor_cell + side_dir
-                if not board.has(side_cell) or (level_mode and side_cell == exit_cell):
-                    continue
-                if solved_cells.has(side_cell):
-                    continue
-                if tile_state.get(side_cell, "base") in ["base", "active", "preview"]:
-                    tile_state[side_cell] = "side_option"
+func _panel_style(fill: Color, edge: Color, radius: int = 22, border: int = 2, margin: int = 16) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = edge
+	style.set_border_width_all(border)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = margin
+	style.content_margin_right = margin
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	return style
 
-    var cells_to_render: Array[Vector2i] = []
-    if cells_to_update.is_empty():
-        for raw_cell in board.keys():
-            var board_cell: Vector2i = raw_cell
-            cells_to_render.append(board_cell)
-    else:
-        cells_to_render = cells_to_update
-    for p in cells_to_render:
-        if not board.has(p):
-            continue
-        var tile: MeshInstance3D = board[p]
-        var kind: String = tile_state.get(p, "base")
-        var top_color: Color = BASE
-        var skirt_color: Color = SIDE_EMPTY
-        var target_height: float = 0.0
-        match kind:
-            "solved":
-                top_color = SOLVED
-                skirt_color = SIDE_SOLVED
-                target_height = 0.015
-            "blocked_outer":
-                top_color = OUTER_TILE
-                skirt_color = Color("#242936")
-                target_height = -0.01
-            "current_word":
-                top_color = CURRENT_WORD
-                skirt_color = CURRENT_WORD_SIDE
-                target_height = 0.03
-            "stage_origin":
-                top_color = Color("#f2e7a6")
-                skirt_color = Color("#b7a96e")
-                target_height = 0.03
-            "active":
-                top_color = ACTIVE
-                skirt_color = SIDE_PREVIEW
-                target_height = 0.0
-            "preview":
-                top_color = Color("#e8e4cf")
-                skirt_color = SIDE_ACTIVE
-                target_height = 0.025
-            "draft":
-                top_color = Color("#aaa58f")
-                skirt_color = Color("#686451")
-                target_height = 0.0
-            "selected":
-                top_color = SELECTED
-                skirt_color = SIDE_ACTIVE
-                target_height = 0.045
-            "focus", "anchor_focus":
-                top_color = CURRENT_LETTER
-                skirt_color = SIDE_ACTIVE
-                target_height = 0.065
-            "side_option":
-                top_color = Color("#999988")
-                skirt_color = SIDE_PREVIEW
-                target_height = 0.055
-        if pickups.has(p) and kind == "base":
-            # Recursos sobre blocos base conservam sua identidade visual.
-            top_color = GOLD if pickups[p] in ["coin", "crown"] else Color("#79bac8")
-            skirt_color = Color("#a58b50") if pickups[p] in ["coin", "crown"] else Color("#436d7c")
-            target_height = 0.025
-        # Uma casa que pertence a palavra concluida sempre termina na cor
-        # resolvida, mesmo se tambem for foco ou ancora do proximo ramo.
-        # O destaque temporario verde continua sendo aplicado pelo flash abaixo.
-        if solved_cells.has(p) and kind not in ["current_word", "focus", "anchor_focus", "selected", "preview", "blocked_outer", "stage_origin"]:
-            top_color = SOLVED
-            skirt_color = SIDE_SOLVED
-            target_height = 0.015
-        if level_mode and not _inside_level(p):
-            # O dourado escuro fica reservado aos trechos ainda em digitacao.
-            if solved_cells.has(p) and kind not in ["current_word", "focus", "anchor_focus", "selected", "preview", "blocked_outer"]:
-                top_color = SOLVED
-                skirt_color = SIDE_SOLVED
-                target_height = 0.015
-            else:
-                # A palavra recém-confirmada continua sendo a palavra atual.
-                # Seus trechos externos devem ficar em dourado escuro, não em OUTER_TILE.
-                var outer_highlight: bool = kind in ["selected", "preview", "focus", "anchor_focus", "draft", "current_word", "stage_origin"]
-                if kind == "stage_origin":
-                    top_color = Color("#f2e7a6")
-                    skirt_color = Color("#b7a96e")
-                else:
-                    top_color = Color("#b59b45") if kind == "current_word" else (Color("#aaa58f") if outer_highlight else OUTER_TILE)
-                    skirt_color = Color("#76632d") if kind == "current_word" else (Color("#686451") if outer_highlight else Color("#242936"))
-                target_height = 0.0 if outer_highlight else -0.01
-        # O portal conserva o verde tanto vazio quanto cruzado por uma palavra.
-        if level_mode and p == exit_cell:
-            top_color = Color("#56aa35")
-            skirt_color = SIDE_EXIT
-            target_height = 0.015 if letters.has(p) else -0.16
-        if flash_cells.has(p):
-            var flash_data: Dictionary = flash_cells[p]
-            if not flash_data.has("base"):
-                flash_data["base"] = top_color
-                flash_cells[p] = flash_data
-            top_color = _flash_display_color(flash_data)
-            skirt_color = _flash_display_skirt_color(flash_data)
-        # Prioridade final: trechos da palavra anterior aguardando o fade
-        # nunca podem herdar OUTER_TILE (preto/azul), mesmo fora da area jogavel.
-        # As casas compartilhadas ja foram excluidas ao montar word_fade_cells.
-        if word_fade_cells.has(p) and not flash_cells.has(p):
-            var pending_fade: Dictionary = word_fade_cells[p]
-            top_color = pending_fade.get("start_color", CURRENT_WORD)
-            skirt_color = pending_fade.get("start_skirt_color", CURRENT_WORD_SIDE)
-            target_height = 0.015
-        var previous_kind: String = String(previous_tile_state.get(p, ""))
-        var needs_transition: bool = (direction_transition_order.has(p) and kind == "base") or (kind == "side_option" and previous_kind != "side_option") or (previous_kind == "side_option" and kind == "base")
-        if needs_transition:
-            # Le apenas a aparencia anterior dos poucos blocos que realmente
-            # precisam de transicao; o restante nao consulta materiais/filhos.
-            var previous_top: Color = BASE
-            var previous_skirt: Color = SIDE_EMPTY
-            var previous_material: Material = tile.get_surface_override_material(0)
-            if previous_material is StandardMaterial3D:
-                previous_top = (previous_material as StandardMaterial3D).albedo_color
-            var previous_skirt_material: Material = (tile.get_node("Skirt") as MeshInstance3D).material_override
-            if previous_skirt_material is StandardMaterial3D:
-                previous_skirt = (previous_skirt_material as StandardMaterial3D).albedo_color
-            if direction_transition_order.has(p) and kind == "base":
-                var transition_delay: float = float(direction_transition_order[p]) * 0.035
-                direction_transition_cells[p] = {
-                    "start_at": elapsed + transition_delay, "duration": 0.20,
-                    "from_color": previous_top, "to_color": top_color,
-                    "from_skirt": previous_skirt, "to_skirt": skirt_color,
-                    "from_height": tile.position.y, "to_height": 0.0
-                }
-            elif kind == "side_option" and previous_kind != "side_option":
-                # A nova opcao lateral acende simultaneamente, partindo da cor
-                # anterior real da casa e subindo em um unico movimento.
-                direction_transition_cells[p] = {
-                    "start_at": elapsed, "duration": 0.20,
-                    "from_color": previous_top, "to_color": Color("#999988"),
-                    "from_skirt": previous_skirt, "to_skirt": SIDE_PREVIEW,
-                    "from_height": tile.position.y, "to_height": 0.055
-                }
-            elif previous_kind == "side_option" and kind == "base":
-                direction_transition_cells[p] = {
-                    "start_at": elapsed, "duration": 0.20,
-                    "from_color": previous_top, "to_color": top_color,
-                    "from_skirt": previous_skirt, "to_skirt": skirt_color,
-                    "from_height": tile.position.y, "to_height": 0.0
-                }
-        if direction_transition_cells.has(p):
-            var transition: Dictionary = direction_transition_cells[p]
-            var transition_progress: float = clampf((elapsed - float(transition["start_at"])) / float(transition["duration"]), 0.0, 1.0)
-            if elapsed < float(transition["start_at"]):
-                transition_progress = 0.0
-            var transition_eased: float = transition_progress * transition_progress * (3.0 - 2.0 * transition_progress)
-            top_color = transition["from_color"].lerp(transition["to_color"], transition_eased)
-            skirt_color = transition["from_skirt"].lerp(transition["to_skirt"], transition_eased)
-            target_height = float(transition["to_height"])
-        # A onda de selecao e renderizada no fluxo normal de cores; assim
-        # digitacao/refresh nao substituem os materiais da animacao.
-        if word_selection_wave.has(p):
-            var selection_data: Dictionary = word_selection_wave[p]
-            var wave_progress: float = clampf((elapsed - float(selection_data["start_at"])) / float(selection_data["duration"]), 0.0, 1.0)
-            var wave_eased: float = wave_progress * wave_progress * (3.0 - 2.0 * wave_progress)
-            top_color = selection_data["from_top"].lerp(selection_data["to_top"], wave_eased)
-            skirt_color = selection_data["from_skirt"].lerp(selection_data["to_skirt"], wave_eased)
-            target_height = 0.03
-        var letter_text: String = String(letters[p]) if letters.has(p) else ""
-        var pickup_text: String = String(pickups[p]) if pickups.has(p) and not (level_mode and p == exit_cell) else ""
-        var signature: Dictionary = {
-            "kind": kind, "top": top_color, "skirt": skirt_color,
-            "height": target_height, "letter": letter_text, "pickup": pickup_text
-        }
-        tile_target_heights[p] = target_height
-        if tile_visual_signatures.get(p, {}) == signature:
-            continue
-        tile_visual_signatures[p] = signature
-        var mat_name: String = top_color.to_html()
-        tile.set_surface_override_material(0, _material_cached("tile_top_" + mat_name, top_color))
-        tile.set_surface_override_material(1, _material_cached("tile_edge_" + mat_name, top_color.darkened(0.22)))
-        var skirt: MeshInstance3D = tile.get_node("Skirt") as MeshInstance3D
-        skirt.material_override = _material_cached("skirt_" + skirt_color.to_html(), skirt_color)
-        if not letter_text.is_empty():
-            var letter_color: Color = Color("#34313a") if kind == "draft" else TILE_LETTER
-            _draw_text(p, letter_text, letter_color, 0.64)
-        else:
-            _remove_tile_visual(p, "TileLabel")
-        if not pickup_text.is_empty():
-            _draw_pickup_icon(p, pickup_text, skirt_color)
-        else:
-            _remove_tile_visual(p, "PickupIcon")
-    # A ordem serve apenas para esta atualizacao do tabuleiro.
-    direction_transition_order.clear()
-    if cells_to_update.is_empty():
-        _update_hud()
+func _key_style(fill: Color, edge: Color) -> StyleBoxFlat:
+	# Botoes desenhados como as teclas/blocos do tabuleiro: borda inferior grossa.
+	var style := _panel_style(fill, edge, 14, 2, 10)
+	style.border_width_bottom = 5
+	style.border_color = edge
+	return style
+
+func _make_label(text_value: String, size: int = 23, color: Color = TEXT) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+func _make_button(text_value: String, callback: Callable, style: String = "key", height: float = 48.0) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = height
+	button.add_theme_font_size_override("font_size", 20)
+	var fill: Color = KEY
+	var edge: Color = Color("#667496")
+	var font_color: Color = TEXT
+	match style:
+		"gold":
+			fill = CURRENT_WORD; edge = CURRENT_WORD_SIDE; font_color = Color("#2b2a33")
+		"lilac":
+			fill = SOLVED; edge = SIDE_SOLVED; font_color = Color("#22202c")
+		"green":
+			fill = Color("#67cf76"); edge = Color("#2d6b24"); font_color = Color("#15301a")
+	button.add_theme_stylebox_override("normal", _key_style(fill, edge))
+	button.add_theme_stylebox_override("hover", _key_style(fill.lightened(0.12), edge))
+	button.add_theme_stylebox_override("pressed", _key_style(fill.darkened(0.12), edge.darkened(0.1)))
+	button.add_theme_stylebox_override("disabled", _key_style(fill.darkened(0.35), edge.darkened(0.35)))
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(color_name, font_color)
+	button.add_theme_color_override("font_disabled_color", font_color.darkened(0.4))
+	button.pressed.connect(callback)
+	return button
+
+func _make_icon(path: String, icon_size: float, color: Color = TEXT) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = load(path) as Texture2D
+	icon.custom_minimum_size = Vector2(icon_size, icon_size)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.modulate = color
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+func _apply_ui_language() -> void:
+	for layer in [hud_layer, menu_layer, overlay_layer, toast_layer]:
+		if is_instance_valid(layer):
+			layer.queue_free()
+	_make_ui()
+	_layout_hud()
+
+func _make_ui() -> void:
+	var game_theme := Theme.new()
+	game_theme.default_font = game_font
+	game_theme.default_font_size = 20
+	# --- HUD da partida -------------------------------------------------------
+	hud_layer = CanvasLayer.new()
+	add_child(hud_layer)
+	ui = Control.new()
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.theme = game_theme
+	hud_layer.add_child(ui)
+	hud_top = PanelContainer.new()
+	hud_top.add_theme_stylebox_override("panel", _panel_style(Color(0.13, 0.17, 0.27, 0.30), Color(0.20, 0.25, 0.38, 0.30)))
+	ui.add_child(hud_top)
+	var top_column := VBoxContainer.new()
+	top_column.add_theme_constant_override("separation", 3)
+	hud_top.add_child(top_column)
+	top_column.add_child(_make_label("ACROSS WORDS", 24))
+	var indicators := HBoxContainer.new()
+	indicators.alignment = BoxContainer.ALIGNMENT_CENTER
+	indicators.add_theme_constant_override("separation", 8)
+	top_column.add_child(indicators)
+	indicators.add_child(_make_icon("res://assets/icons/time.svg", 20))
+	time_label = _make_label("0:00", 19)
+	indicators.add_child(time_label)
+	indicators.add_child(_make_icon("res://assets/icons/crown.svg", 20))
+	stage_label = _make_label("", 19)
+	indicators.add_child(stage_label)
+	indicators.add_child(_make_icon("res://assets/icons/energy.svg", 20))
+	energy_label = _make_label("", 19)
+	indicators.add_child(energy_label)
+	score_label = _make_label("", 17)
+	top_column.add_child(score_label)
+	var clue_panel := PanelContainer.new()
+	clue_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.26, 0.31, 0.48, 0.42), Color(0.67, 0.72, 0.91, 0.45)))
+	top_column.add_child(clue_panel)
+	var clue_row := HBoxContainer.new()
+	clue_panel.add_child(clue_row)
+	clue_label = _make_label("", 21, Color("#fff1d8"))
+	clue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	clue_label.custom_minimum_size.y = 45
+	clue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clue_row.add_child(clue_label)
+	next_clue_button = Button.new()
+	next_clue_button.custom_minimum_size = Vector2(52.0, 38.0)
+	next_clue_button.focus_mode = Control.FOCUS_NONE
+	next_clue_button.tooltip_text = T("swap_tooltip")
+	next_clue_button.add_theme_stylebox_override("normal", _key_style(KEY, Color("#667496")))
+	next_clue_button.add_theme_stylebox_override("hover", _key_style(KEY.lightened(0.1), Color("#667496")))
+	next_clue_button.add_theme_stylebox_override("pressed", _key_style(KEY.darkened(0.1), Color("#667496")))
+	next_clue_button.add_theme_stylebox_override("disabled", _key_style(KEY.darkened(0.3), Color("#444c66")))
+	next_clue_button.pressed.connect(_next_preview_clue)
+	var hint_content := HBoxContainer.new()
+	hint_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hint_content.alignment = BoxContainer.ALIGNMENT_CENTER
+	hint_content.add_theme_constant_override("separation", 3)
+	hint_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_content.add_child(_make_icon("res://assets/icons/hint.svg", 13))
+	hint_count_label = _make_label("3", 16)
+	hint_content.add_child(hint_count_label)
+	next_clue_button.add_child(hint_content)
+	clue_row.add_child(next_clue_button)
+	# Slot da palavra-alvo (Infinito): preenchido pelos pergaminhos coletados.
+	target_panel = PanelContainer.new()
+	target_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.42, 0.30, 0.17, 0.45), Color("#e3b27a"), 16, 2, 12))
+	top_column.add_child(target_panel)
+	var target_row := HBoxContainer.new()
+	target_row.add_theme_constant_override("separation", 8)
+	target_panel.add_child(target_row)
+	target_row.add_child(_make_icon("res://assets/icons/scroll.svg", 26, Color("#ffe2bd")))
+	target_label = _make_label("", 16, Color("#ffe9cf"))
+	target_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	target_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	target_row.add_child(target_label)
+	target_pips = HBoxContainer.new()
+	target_pips.add_theme_constant_override("separation", 3)
+	target_row.add_child(target_pips)
+	for i in range(TARGET_FRAGMENTS):
+		var pip := PanelContainer.new()
+		pip.custom_minimum_size = Vector2(12, 18)
+		pip.add_theme_stylebox_override("panel", _panel_style(Color("#e3b27a"), Color("#94653a"), 4, 1, 0))
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		target_pips.add_child(pip)
+	target_panel.visible = false
+
+	hud_bottom = PanelContainer.new()
+	hud_bottom.add_theme_stylebox_override("panel", _panel_style(Color(0.13, 0.17, 0.27, 0.30), Color(0.20, 0.25, 0.38, 0.30)))
+	ui.add_child(hud_bottom)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	hud_bottom.add_child(column)
+	entry = LineEdit.new()
+	entry.virtual_keyboard_enabled = false
+	entry.max_length = 18
+	entry.custom_minimum_size = Vector2(1, 1)
+	entry.modulate.a = 0.0
+	entry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	entry.add_theme_font_size_override("font_size", 1)
+	entry.text_submitted.connect(func(_value: String) -> void: _submit())
+	entry.text_changed.connect(_on_entry_changed)
+	column.add_child(entry)
+	confirm_button = _make_button(T("confirm"), _submit, "key", 44)
+	confirm_button.add_theme_font_size_override("font_size", 22)
+	column.add_child(confirm_button)
+	message_label = _make_label("", 16, TEXT_DIM)
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message_label.custom_minimum_size.y = 20
+	column.add_child(message_label)
+	hud_keyboard = VBoxContainer.new()
+	hud_keyboard.add_theme_constant_override("separation", 4)
+	column.add_child(hud_keyboard)
+	_add_keyboard_row(hud_keyboard, "QWERTYUIOP")
+	_add_keyboard_row(hud_keyboard, "ASDFGHJKL")
+	_add_keyboard_row(hud_keyboard, "ZXCVBNM", true)
+	header_buttons = HBoxContainer.new()
+	header_buttons.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	header_buttons.offset_left = -230.0
+	header_buttons.offset_right = -8.0
+	header_buttons.offset_top = 8.0
+	header_buttons.offset_bottom = 44.0
+	header_buttons.alignment = BoxContainer.ALIGNMENT_END
+	header_buttons.add_theme_constant_override("separation", 6)
+	ui.add_child(header_buttons)
+	menu_button = _make_button(T("menu"), _toggle_pause, "key", 34)
+	menu_button.add_theme_font_size_override("font_size", 16)
+	menu_button.custom_minimum_size.x = 80
+	header_buttons.add_child(menu_button)
+	restart_button = _make_button(T("restart"), _restart_current, "key", 34)
+	restart_button.add_theme_font_size_override("font_size", 16)
+	restart_button.custom_minimum_size.x = 100
+	header_buttons.add_child(restart_button)
+
+	# --- Menu: cartao de descricao da palavra selecionada + rodape ----------
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 2
+	add_child(menu_layer)
+	menu_ui = Control.new()
+	menu_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_ui.theme = game_theme
+	menu_layer.add_child(menu_ui)
+	var menu_hint := _make_label(T("menu_hint"), 16, TEXT_DIM)
+	menu_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	menu_hint.offset_top = 14
+	menu_hint.offset_bottom = 44
+	menu_ui.add_child(menu_hint)
+	var card := PanelContainer.new()
+	card.name = "MenuCard"
+	card.add_theme_stylebox_override("panel", _panel_style(Color(0.15, 0.18, 0.28, 0.93), Color(0.67, 0.72, 0.91, 0.55)))
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu_ui.add_child(card)
+	var card_col := VBoxContainer.new()
+	card_col.add_theme_constant_override("separation", 8)
+	card.add_child(card_col)
+	menu_card_title = _make_label("", 28, CURRENT_WORD)
+	card_col.add_child(menu_card_title)
+	menu_card_body = _make_label("", 17, TEXT)
+	menu_card_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_card_body.custom_minimum_size.y = 46
+	card_col.add_child(menu_card_body)
+	menu_card_button = _make_button(T("menu_play"), func() -> void: _activate_menu_word(last_solved_word), "gold", 56)
+	menu_card_button.add_theme_font_size_override("font_size", 24)
+	card_col.add_child(menu_card_button)
+	menu_footer = HBoxContainer.new()
+	menu_footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	menu_footer.offset_left = 16
+	menu_footer.offset_right = -16
+	menu_footer.offset_top = -58
+	menu_footer.offset_bottom = -10
+	menu_ui.add_child(menu_footer)
+	var author := _make_label(T("credits"), 15, TEXT_DIM)
+	author.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	author.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	menu_footer.add_child(author)
+	for social in [["X", "https://x.com/valus_suelo"], ["IG", "https://www.instagram.com/sueloarts/"]]:
+		var url: String = social[1]
+		var sb := _make_button(String(social[0]), func() -> void: OS.shell_open(url), "key", 42)
+		sb.custom_minimum_size.x = 46
+		menu_footer.add_child(sb)
+
+	# --- Paineis sobrepostos --------------------------------------------------
+	overlay_layer = CanvasLayer.new()
+	overlay_layer.layer = 10
+	add_child(overlay_layer)
+	var overlay_root := Control.new()
+	overlay_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_root.theme = game_theme
+	overlay_layer.add_child(overlay_root)
+	dim = ColorRect.new()
+	dim.color = Color(0.07, 0.09, 0.15, 0.80)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.visible = false
+	overlay_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_root.add_child(center)
+	pause_panel = _make_overlay_panel(center)
+	var pause_col: VBoxContainer = pause_panel.get_child(0)
+	pause_col.add_child(_make_label(T("paused"), 30))
+	pause_stats = _make_label("", 18)
+	pause_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_col.add_child(pause_stats)
+	pause_warning = _make_label(T("pause_warning"), 15, RED)
+	pause_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_col.add_child(pause_warning)
+	pause_col.add_child(_make_button(T("resume"), _close_pause, "gold", 52))
+	pause_col.add_child(_make_button(T("tutorial_button"), func() -> void:
+		pause_panel.visible = false
+		_show_tutorial(func() -> void: _toggle_pause()), "key", 48))
+	pause_col.add_child(_make_button(T("back_menu"), _pause_to_main_menu, "key", 48))
+	result_panel = _make_overlay_panel(center, true)
+	result_box = result_panel.get_child(0).get_child(0)
+	stats_panel = _make_overlay_panel(center, true)
+	stats_box = stats_panel.get_child(0).get_child(0)
+	tutorial_panel = _make_overlay_panel(center)
+	_build_tutorial_panel(tutorial_panel.get_child(0))
+	result_peek_button = _make_button(T("show_result"), func() -> void:
+		result_peek_button.visible = false
+		dim.visible = true
+		result_panel.visible = true, "gold", 52)
+	result_peek_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	result_peek_button.offset_left = -150
+	result_peek_button.offset_right = 150
+	result_peek_button.offset_top = -80
+	result_peek_button.offset_bottom = -24
+	result_peek_button.visible = false
+	overlay_root.add_child(result_peek_button)
+	# --- Avisos rapidos (toasts) ------------------------------------------------
+	toast_layer = CanvasLayer.new()
+	toast_layer.layer = 12
+	add_child(toast_layer)
+	toast_label = _make_label("", 20, Color("#1d1c26"))
+	toast_label.theme = game_theme
+	var toast_style := _panel_style(CURRENT_WORD, CURRENT_WORD_SIDE, 18, 2, 18)
+	toast_style.border_width_bottom = 5
+	toast_label.add_theme_stylebox_override("normal", toast_style)
+	toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_label.offset_top = 150
+	toast_label.modulate.a = 0.0
+	toast_layer.add_child(toast_label)
+	_set_hud_visible(mode != Mode.MENU)
+	menu_ui.visible = mode == Mode.MENU
+
+func _make_overlay_panel(parent: Control, scrollable: bool = false) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style(PANEL, PANEL_EDGE, 26, 2, 20))
+	panel.visible = false
+	parent.add_child(panel)
+	if scrollable:
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.name = "Scroll"
+		panel.add_child(scroll)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 12)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(box)
+	else:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 12)
+		panel.add_child(col)
+	return panel
+
+func _add_keyboard_row(parent: VBoxContainer, letters: String, with_erase: bool = false) -> void:
+	var keys := HBoxContainer.new()
+	keys.alignment = BoxContainer.ALIGNMENT_CENTER
+	keys.add_theme_constant_override("separation", 4)
+	parent.add_child(keys)
+	for i in range(letters.length()):
+		var character: String = letters.substr(i, 1)
+		var key_button := _make_button(character, _type_character.bind(character), "key", 49)
+		key_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		keys.add_child(key_button)
+	if with_erase:
+		var erase := _make_button(T("erase"), _erase_character, "key", 49)
+		erase.custom_minimum_size.x = 92
+		erase.add_theme_font_size_override("font_size", 17)
+		keys.add_child(erase)
+
+func _set_hud_visible(value: bool) -> void:
+	if is_instance_valid(hud_top):
+		hud_top.visible = value
+		hud_bottom.visible = value
+		header_buttons.visible = value
+
+func _layout_hud() -> void:
+	if not is_instance_valid(hud_top):
+		return
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	if screen.x < 1.0 or screen.y < 1.0:
+		return
+	var wide: bool = screen.x > screen.y
+	var panel_width: float = minf(screen.x - 12.0, 900.0 if wide else 720.0)
+	for panel in [hud_top, hud_bottom]:
+		panel.anchor_left = 0.5
+		panel.anchor_right = 0.5
+		panel.offset_left = -panel_width * 0.5
+		panel.offset_right = panel_width * 0.5
+	hud_top.anchor_top = 0.0
+	hud_top.anchor_bottom = 0.0
+	hud_top.offset_top = 0.0
+	hud_top.offset_bottom = 0.0
+	hud_bottom.anchor_top = 1.0
+	hud_bottom.anchor_bottom = 1.0
+	hud_bottom.offset_top = -310.0 if wide else -322.0
+	hud_bottom.offset_bottom = 0.0
+	var card: Control = menu_ui.get_node("MenuCard")
+	var card_width: float = minf(screen.x - 24.0, 560.0)
+	card.anchor_left = 0.5
+	card.anchor_right = 0.5
+	card.anchor_top = 1.0
+	card.anchor_bottom = 1.0
+	card.offset_left = -card_width * 0.5
+	card.offset_right = card_width * 0.5
+	card.offset_top = -250.0
+	card.offset_bottom = -68.0
+	for panel in [pause_panel, result_panel, stats_panel, tutorial_panel]:
+		panel.custom_minimum_size.x = minf(screen.x - 24.0, 560.0)
+	for panel in [result_panel, stats_panel]:
+		var scroll: ScrollContainer = panel.get_child(0)
+		scroll.custom_minimum_size.x = minf(screen.x - 64.0, 520.0)
+	_apply_camera_zoom()
+	_sync_visible_board(true)
+	if not words.is_empty():
+		_refresh_board()
 
 func _update_hud() -> void:
-    var seconds: int = maxi(0, int(ceil(path_time)))
-    if not preview.is_empty():
-        clue_label.text = "[%s] %s  (%d letras)" % [String(preview.get("category", "GERAL")).capitalize(), preview["clue"], String(preview["answer"]).length()]
-        selected_info.text = "RASCUNHO · %d/%d PISTAS" % [preview_choice_index + 1, preview_choices.size()]
-    elif chosen >= 0 and chosen < words.size() and words[chosen]["state"] == "active":
-        var word: Dictionary = words[chosen]
-        clue_label.text = "[%s] %s  (%d letras)" % [String(word.get("category", "GERAL")).capitalize(), word["clue"], String(word["answer"]).length()]
-        selected_info.text = "PALAVRA SELECIONADA"
-    elif preview_parent >= 0:
-        clue_label.text = "Nenhuma palavra do dicionário neste sentido; experimente outra direção."
-        selected_info.text = "LETRA SELECIONADA · TEMPO CORRENDO"
-    else:
-        clue_label.text = "Selecione uma letra resolvida e escolha uma direção."
-        selected_info.text = "ESCOLHA UMA LETRA PARA RAMIFICAR"
-    direction_left.visible = false
-    direction_right.visible = false
-    next_clue_button.visible = true
-    next_clue_button.disabled = preview_choices.size() <= 1 or hints_remaining <= 0 or game_over
-    hint_count_label.text = "%d" % hints_remaining
-    var shown_seconds: int = maxi(0, int(elapsed)) if level_mode else seconds
-    time_label.text = "TEMPO %d:%02d" % [shown_seconds / 60, shown_seconds % 60]
-    crown_label.text = "ETAPA %d/5  ·  COROAS %d" % [level_number, crowns] if level_mode else "INFINITO"
-    energy_label.text = "ENERGIA %d/%d" % [energy, _energy_capacity()]
-    score_label.text = "PONTOS %d  |  %d MOEDAS  |  COMBO %d%s" % [points, coins, combo, "  |  VISAO %d" % map_vision_moves if map_vision_moves > 0 else ""]
+	if not is_instance_valid(clue_label) or mode == Mode.MENU:
+		return
+	if not preview.is_empty():
+		var is_target: bool = mode == Mode.INFINITE and target_fragments > 0 and String(preview["answer"]) == String(target_word.get("answer", ""))
+		clue_label.text = "%s[%s] %s  (%d %s)" % ["» " if is_target else "", _category_name(String(preview.get("category", "GERAL"))), preview["clue"], String(preview["answer"]).length(), T("letters")]
+	elif preview_parent >= 0:
+		clue_label.text = T("clue_none")
+	else:
+		clue_label.text = T("clue_pick")
+	next_clue_button.disabled = preview_choices.size() <= 1 or hints_remaining <= 0 or game_over
+	hint_count_label.text = "%d" % hints_remaining
+	if mode == Mode.DAILY:
+		time_label.text = _format_clock(int(elapsed))
+		stage_label.text = T("hud_stage") % [level_number, CAMPAIGN_LEVELS, crowns]
+	else:
+		time_label.text = _format_clock(int(ceil(path_time)))
+		time_label.add_theme_color_override("font_color", RED if path_time < 30.0 else TEXT)
+		stage_label.text = T("hud_infinite") % int(run_stats.get("distance", 0))
+	energy_label.text = "%d/%d" % [energy, _energy_capacity()]
+	energy_label.add_theme_color_override("font_color", RED if energy <= 2 else TEXT)
+	score_label.text = T("hud_score") % [_format_int(_display_score()), coins, combo] + ("  |  " + T("hud_vision") % map_vision_moves if map_vision_moves > 0 else "")
+
+func _category_name(category: String) -> String:
+	var key: String = "cat_" + category.to_lower()
+	var translated: String = T(key)
+	return translated if translated != key else category.capitalize()
 
 func _message(value: String) -> void:
-    message_label.text = value
+	if is_instance_valid(message_label):
+		message_label.text = value
 
-func _has_possible_path() -> bool:
-    for i in range(words.size()):
-        if words[i]["state"] != "solved":
-            continue
-        var directions: Array[Vector2i] = []
-        var original: Vector2i = words[i]["dir"]
-        if original.x != 0:
-            directions = [Vector2i(0, -1), Vector2i(0, 1)]
-        else:
-            directions = [Vector2i(-1, 0), Vector2i(1, 0)]
-        for j in range(_cells(words[i]).size()):
-            for direction in directions:
-                if not _possible_children(i, j, direction).is_empty():
-                    return true
-    return false
+func _toast(value: String) -> void:
+	if not is_instance_valid(toast_label):
+		return
+	toast_label.text = value
+	toast_label.reset_size()
+	toast_label.offset_left = -toast_label.size.x * 0.5
+	toast_label.offset_right = toast_label.size.x * 0.5
+	toast_label.offset_top = 170 if mode != Mode.MENU else 60
+	if toast_tween != null and toast_tween.is_valid():
+		toast_tween.kill()
+	toast_label.modulate.a = 0.0
+	toast_label.scale = Vector2(0.9, 0.9)
+	toast_label.pivot_offset = toast_label.size * 0.5
+	toast_tween = toast_label.create_tween()
+	toast_tween.set_parallel(true)
+	toast_tween.tween_property(toast_label, "modulate:a", 1.0, 0.15)
+	toast_tween.tween_property(toast_label, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK)
+	toast_tween.chain().tween_interval(1.4)
+	toast_tween.chain().tween_property(toast_label, "modulate:a", 0.0, 0.35)
 
-func _check_end() -> void:
-    if game_over:
-        return
-    if level_mode:
-        # Não existem paredes. A penalidade por sair da área será aplicada em _submit.
-        pass
-    # Modo infinito: o fim depende de tempo/recursos, nunca do tamanho da grade.
+func _hide_overlays() -> void:
+	if not is_instance_valid(dim):
+		return
+	dim.visible = false
+	for panel in [pause_panel, result_panel, stats_panel, tutorial_panel]:
+		panel.visible = false
+	result_peek_button.visible = false
+	countdown_labels.clear()
 
-func _solved_count() -> int:
-    var result: int = 0
-    for word in words:
-        if word["state"] == "solved":
-            result += 1
-    return result
+func _overlay_open() -> bool:
+	return is_instance_valid(dim) and dim.visible
 
+func _show_panel(panel: PanelContainer) -> void:
+	_hide_overlays()
+	dim.visible = true
+	panel.visible = true
+	panel.modulate.a = 0.0
+	panel.scale = Vector2(0.94, 0.94)
+	panel.pivot_offset = panel.size * 0.5
+	var tw := panel.create_tween().set_parallel(true)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.18)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
+
+## Painel rolavel do tamanho do conteudo, limitado pela altura da tela.
+func _fit_scroll(panel: PanelContainer) -> void:
+	var scroll: ScrollContainer = panel.get_child(0)
+	var box: Control = scroll.get_child(0)
+	scroll.scroll_vertical = 0
+	await get_tree().process_frame
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y + 4.0, screen.y - 70.0)
+	panel.reset_size()
+
+# --- Pausa ---------------------------------------------------------------------
+func _toggle_pause() -> void:
+	if game_over or mode == Mode.MENU or transition_busy:
+		return
+	if pause_panel.visible:
+		_close_pause()
+		return
+	pause_stats.text = T("pause_stats") % [T("mode_daily") if mode == Mode.DAILY else T("mode_infinite"), level_number, _format_int(_display_score()), int(run_stats["words"]), int(run_stats["crossings"]), int(run_stats["crowns"]), energy, _energy_capacity(), _format_clock(int(elapsed))]
+	pause_warning.visible = mode == Mode.DAILY and not practice
+	_show_panel(pause_panel)
+	entry.release_focus()
+
+func _close_pause() -> void:
+	_hide_overlays()
+
+func _pause_to_main_menu() -> void:
+	_analytics_event("game_abandon", {"level": level_number, "elapsed_seconds": int(elapsed)})
+	if mode == Mode.DAILY and not practice:
+		var data: Dictionary = _daily_progress(false)
+		data["reason"] = "abandoned"
+		stats.record_daily(lang, data)
+	elif mode == Mode.INFINITE:
+		stats.record_infinite(lang, {"score": points, "words": int(run_stats["words"]), "distance": int(run_stats["distance"]), "targets": int(run_stats["targets"])})
+	_hide_overlays()
+	_show_menu()
+
+# --- Resultado -----------------------------------------------------------------
+func _clear_box(box: VBoxContainer) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+func _stat_tile(value: String, caption: String, color: Color = SOLVED) -> Control:
+	# Cada metrica e desenhada como um bloco do tabuleiro (topo + saia).
+	var panel := PanelContainer.new()
+	var style := _key_style(color, color.darkened(0.35))
+	style.content_margin_top = 6
+	style.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", style)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	panel.add_child(col)
+	col.add_child(_make_label(value, 26, Color("#22202c")))
+	var cap := _make_label(caption, 13, Color("#2f2c3a"))
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(cap)
+	return panel
+
+func _stat_grid(items: Array, columns: int = 3) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	for item in items:
+		grid.add_child(_stat_tile(String(item[0]), String(item[1]), item[2] if item.size() > 2 else SOLVED))
+	return grid
+
+func _stage_strip(stage_list: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	for i in range(CAMPAIGN_LEVELS):
+		var color: Color = OUTER_TILE
+		var crown_count: int = -1
+		if i < stage_list.size():
+			var rec: Dictionary = stage_list[i]
+			color = Color("#67cf76") if bool(rec.get("completed", false)) else ERROR
+			crown_count = int(rec.get("crowns", 0))
+		var block := PanelContainer.new()
+		block.custom_minimum_size = Vector2(60, 66)
+		block.add_theme_stylebox_override("panel", _key_style(color, color.darkened(0.4)))
+		var inner := VBoxContainer.new()
+		inner.add_theme_constant_override("separation", 2)
+		inner.alignment = BoxContainer.ALIGNMENT_CENTER
+		block.add_child(inner)
+		inner.add_child(_make_label(str(i + 1), 18, Color("#1d1c26") if crown_count >= 0 else TEXT_DIM))
+		var crowns_row := HBoxContainer.new()
+		crowns_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		crowns_row.add_theme_constant_override("separation", 1)
+		inner.add_child(crowns_row)
+		for k in range(3):
+			var icon := _make_icon("res://assets/icons/crown.svg", 13, Color("#1d1c26"))
+			icon.modulate.a = 1.0 if k < crown_count else 0.18
+			crowns_row.add_child(icon)
+		row.add_child(block)
+	return row
+
+func _distribution(dist: Array, highlight: int) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var total: int = 1
+	for v in dist:
+		total = maxi(total, int(v))
+	for i in range(dist.size()):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var caption := _make_label(("V" if lang == "pt" else "W") if i == dist.size() - 1 else str(i + 1), 16)
+		caption.custom_minimum_size.x = 24
+		row.add_child(caption)
+		var bar := PanelContainer.new()
+		var color: Color = CURRENT_WORD if i == highlight else Color("#4f5772")
+		bar.add_theme_stylebox_override("panel", _panel_style(color, color.darkened(0.3), 6, 1, 8))
+		bar.custom_minimum_size = Vector2(28.0 + 300.0 * float(dist[i]) / float(total), 26)
+		var value := _make_label(str(int(dist[i])), 15, Color("#1d1c26") if i == highlight else TEXT)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bar.add_child(value)
+		row.add_child(bar)
+		box.add_child(row)
+	return box
+
+func _daily_summary_block(box: VBoxContainer, highlight: int) -> void:
+	var d: Dictionary = stats.daily(lang)
+	var win_rate: int = int(round(100.0 * float(d["wins"]) / float(maxi(1, int(d["played"])))))
+	box.add_child(_make_label(T("stats_daily_header"), 20, CURRENT_WORD))
+	box.add_child(_stat_grid([[str(d["played"]), T("stat_played")], ["%d%%" % win_rate, T("stat_win")], [str(d["streak"]), T("stat_streak")], [str(d["max_streak"]), T("stat_best_streak")]], 4))
+	box.add_child(_make_label(T("stats_distribution"), 16, TEXT_DIM))
+	box.add_child(_distribution(d["dist"], highlight))
+
+func _countdown_label() -> Label:
+	var label := _make_label("", 17, TEXT_DIM)
+	countdown_labels.append(label)
+	_update_countdowns()
+	return label
+
+func _update_countdowns() -> void:
+	for label in countdown_labels:
+		if is_instance_valid(label):
+			label.text = T("next_daily") % _format_clock(StatsStore.seconds_to_next_day())
+
+func _build_result_panel(data: Dictionary) -> void:
+	_clear_box(result_box)
+	var daily: bool = String(data.get("mode", "daily")) == "daily"
+	var victory: bool = bool(data.get("victory", false))
+	var title := _make_label(T("result_win") if victory else (T("result_over")), 40, GOLD if victory else RED)
+	result_box.add_child(title)
+	var subtitle: String = (T("result_daily_sub") % int(data.get("number", 1))) if daily else T("result_infinite_sub")
+	if daily and bool(data.get("practice", false)):
+		subtitle += " · " + T("practice_tag")
+	var sub := _make_label(subtitle + "\n" + String(data.get("reason", "")), 17, TEXT_DIM)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_box.add_child(sub)
+	if daily:
+		result_box.add_child(_stage_strip(data.get("stages", [])))
+		result_box.add_child(_stat_grid([
+			["%d/%d" % [int(data["stage"]), CAMPAIGN_LEVELS], T("stat_stage"), CURRENT_WORD],
+			[_format_int(int(data["score"])), T("stat_points"), CURRENT_WORD],
+			[_format_clock(int(data["time"])), T("stat_time")],
+			[str(data["words"]), T("stat_words")], [str(data["crossings"]), T("stat_crossings")],
+			[str(data["crowns"]), T("stat_crowns"), GOLD],
+			[str(data["max_combo"]), T("stat_combo")], [str(data["hints"]), T("stat_hints")],
+			[str(data["destroyed"]), T("stat_destroyed"), RED]]))
+		var breakdown := _make_label(T("result_breakdown") % [_format_int(int(data["points"])), _format_int(int(data["bonus"])), _format_int(int(data["penalty"]))], 14, TEXT_DIM)
+		breakdown.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		result_box.add_child(breakdown)
+	else:
+		if bool(data.get("record", false)):
+			result_box.add_child(_make_label(T("result_record"), 20, GOLD))
+		result_box.add_child(_stat_grid([
+			[_format_int(int(data["score"])), T("stat_points"), CURRENT_WORD],
+			[str(data["words"]), T("stat_words")], [str(data["crossings"]), T("stat_crossings")],
+			[str(data["distance"]), T("stat_distance")], [str(data["targets"]), T("stat_targets"), Color("#e3b27a")],
+			[str(data["crowns"]), T("stat_crowns"), GOLD],
+			[str(data["max_combo"]), T("stat_combo")], [_format_clock(int(data["time"])), T("stat_time")],
+			[str(data["destroyed"]), T("stat_destroyed"), RED]]))
+	var share_text: String = _share_text(data)
+	result_box.add_child(_make_button(T("share"), func() -> void: _share(share_text), "green", 58))
+	if daily and not bool(data.get("practice", false)):
+		var highlight: int = CAMPAIGN_LEVELS if victory else clampi(int(data["stage"]) - 1, 0, CAMPAIGN_LEVELS - 1)
+		_daily_summary_block(result_box, highlight)
+		result_box.add_child(_countdown_label())
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	var peek := _make_button(T("see_trail") if daily else T("see_board"), func() -> void:
+		dim.visible = false
+		result_panel.visible = false
+		result_peek_button.visible = true, "lilac", 50)
+	peek.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(peek)
+	var again := _make_button(T("practice") if daily else T("play_again"), func() -> void:
+		if daily:
+			_start_daily(true)
+		else:
+			_start_infinite(), "key", 50)
+	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(again)
+	result_box.add_child(buttons)
+	result_box.add_child(_make_button(T("back_menu"), func() -> void: _show_menu(), "key", 48))
+	_set_hud_visible(false)
+	_show_panel(result_panel)
+	_fit_scroll(result_panel)
+
+# --- Placar (menu) ---------------------------------------------------------------
+func _show_daily_stats_panel(from_daily: bool) -> void:
+	_clear_box(stats_box)
+	countdown_labels.clear()
+	stats_box.add_child(_make_label(T("stats_title"), 34, CURRENT_WORD))
+	stats_box.add_child(_make_label(T("stats_lang_note"), 15, TEXT_DIM))
+	var d: Dictionary = stats.daily(lang)
+	var last: Dictionary = d["last_result"]
+	var today: bool = stats.played_today(lang)
+	var highlight: int = -1
+	if today and not last.is_empty():
+		highlight = CAMPAIGN_LEVELS if bool(last.get("victory", false)) else clampi(int(last.get("stage", 1)) - 1, 0, CAMPAIGN_LEVELS - 1)
+	_daily_summary_block(stats_box, highlight)
+	if today and not last.is_empty():
+		stats_box.add_child(_make_label(T("stats_today") % int(last.get("number", StatsStore.puzzle_number())), 18, CURRENT_WORD))
+		stats_box.add_child(_stage_strip(last.get("stages", [])))
+		stats_box.add_child(_stat_grid([[_format_int(int(last.get("score", 0))), T("stat_points"), CURRENT_WORD], [str(last.get("words", 0)), T("stat_words")], [str(last.get("crowns", 0)), T("stat_crowns"), GOLD]]))
+		var share_data: Dictionary = last.duplicate()
+		share_data["mode"] = "daily"
+		var share_text: String = _share_text(share_data)
+		stats_box.add_child(_make_button(T("share"), func() -> void: _share(share_text), "green", 54))
+	stats_box.add_child(_countdown_label())
+	var inf: Dictionary = stats.infinite(lang)
+	stats_box.add_child(_make_label(T("stats_infinite_header"), 20, CURRENT_WORD))
+	stats_box.add_child(_stat_grid([[_format_int(int(inf["best_score"])), T("stat_best"), CURRENT_WORD], [str(inf["best_words"]), T("stat_words")], [str(inf["best_distance"]), T("stat_distance")], [str(inf["games"]), T("stat_played")], [str(inf["targets"]), T("stat_targets"), Color("#e3b27a")], [str(d["total_crowns"]), T("stat_crowns"), GOLD]]))
+	if from_daily and today:
+		stats_box.add_child(_make_button(T("practice"), func() -> void: _start_daily(true), "lilac", 50))
+	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
+	_show_panel(stats_panel)
+	_fit_scroll(stats_panel)
+
+# --- Tutorial ---------------------------------------------------------------------
+func _build_tutorial_panel(col: VBoxContainer) -> void:
+	var header := HBoxContainer.new()
+	col.add_child(header)
+	var heading := _make_label(T("tutorial_heading"), 18, TEXT_DIM)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	header.add_child(heading)
+	var skip := _make_button(T("skip"), func() -> void: _finish_tutorial(), "key", 34)
+	skip.add_theme_font_size_override("font_size", 15)
+	header.add_child(skip)
+	var frame := PanelContainer.new()
+	var frame_style := _panel_style(BG, Color("#3b4360"), 20, 2, 0)
+	frame.add_theme_stylebox_override("panel", frame_style)
+	col.add_child(frame)
+	tutorial_scene = TutorialScene.new()
+	tutorial_scene.custom_minimum_size = Vector2(300, 300)
+	tutorial_scene.font = game_font
+	tutorial_scene.gui_input.connect(_tutorial_swipe)
+	frame.add_child(tutorial_scene)
+	tutorial_title = _make_label("", 26, CURRENT_WORD)
+	tutorial_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(tutorial_title)
+	tutorial_body = _make_label("", 17)
+	tutorial_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_body.custom_minimum_size.y = 120
+	tutorial_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	col.add_child(tutorial_body)
+	tutorial_dots = HBoxContainer.new()
+	tutorial_dots.alignment = BoxContainer.ALIGNMENT_CENTER
+	tutorial_dots.add_theme_constant_override("separation", 6)
+	col.add_child(tutorial_dots)
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 10)
+	col.add_child(nav)
+	var prev := _make_button("<", func() -> void: _change_tutorial(-1), "key", 52)
+	prev.custom_minimum_size.x = 70
+	nav.add_child(prev)
+	var next := _make_button(T("next"), func() -> void: _change_tutorial(1), "gold", 52)
+	next.name = "Next"
+	next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(next)
+
+func _show_tutorial(then: Callable = Callable()) -> void:
+	tutorial_then = then
+	tutorial_index = 0
+	_render_tutorial()
+	_show_panel(tutorial_panel)
+
+func _render_tutorial() -> void:
+	var cards: Array = I18n.tutorial_cards(lang)
+	var card: Dictionary = cards[tutorial_index]
+	tutorial_title.text = String(card["title"])
+	tutorial_body.text = String(card["body"])
+	tutorial_scene.set_meta("lang", lang)
+	tutorial_scene.set_scene(String(card["scene"]))
+	for child in tutorial_dots.get_children():
+		child.queue_free()
+	for i in range(cards.size()):
+		var dot := PanelContainer.new()
+		dot.custom_minimum_size = Vector2(18 if i == tutorial_index else 9, 9)
+		var c: Color = CURRENT_WORD if i == tutorial_index else Color("#4f5772")
+		dot.add_theme_stylebox_override("panel", _panel_style(c, c, 5, 0, 0))
+		tutorial_dots.add_child(dot)
+	var next: Button = tutorial_panel.find_child("Next", true, false)
+	next.text = T("start") if tutorial_index == cards.size() - 1 else T("next")
+
+func _change_tutorial(step: int) -> void:
+	var count: int = I18n.tutorial_cards(lang).size()
+	if tutorial_index + step >= count:
+		_finish_tutorial()
+		return
+	tutorial_index = clampi(tutorial_index + step, 0, count - 1)
+	_render_tutorial()
+
+func _finish_tutorial() -> void:
+	stats.set_setting("tutorial_seen", true)
+	_hide_overlays()
+	if tutorial_then.is_valid():
+		var callback: Callable = tutorial_then
+		tutorial_then = Callable()
+		callback.call()
+
+func _tutorial_swipe(event: InputEvent) -> void:
+	var pressed: bool = false
+	var position := Vector2.ZERO
+	if event is InputEventScreenTouch:
+		pressed = event.pressed
+		position = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed = event.pressed
+		position = event.position
+	else:
+		return
+	if pressed:
+		tutorial_swipe_start = position.x
+	elif absf(position.x - tutorial_swipe_start) > 45.0:
+		_change_tutorial(1 if position.x < tutorial_swipe_start else -1)
+
+# =============================================================================
+# 11. ENTRADA (TOQUE, MOUSE, TECLADO), CAMERA E LACO PRINCIPAL
+# =============================================================================
 func _process(delta: float) -> void:
-    if is_instance_valid(pause_overlay) and pause_overlay.visible:
-        return
-    if is_instance_valid(menu_overlay) and menu_overlay.visible:
-        return
-    elapsed += delta
-    if hud_gesture_fade:
-        hud_restore_delay = 0.45
-    elif hud_restore_delay > 0.0:
-        hud_restore_delay = maxf(0.0, hud_restore_delay - delta)
-    var hud_target_alpha: float = HUD_GESTURE_ALPHA if hud_gesture_fade or hud_restore_delay > 0.0 else HUD_IDLE_ALPHA
-    if is_instance_valid(hud_top):
-        hud_top.modulate.a = move_toward(hud_top.modulate.a, hud_target_alpha, delta * 3.6)
-    if is_instance_valid(hud_bottom):
-        hud_bottom.modulate.a = move_toward(hud_bottom.modulate.a, hud_target_alpha, delta * 3.6)
-    if stage_wave_active:
-        stage_wave_remaining = maxf(0.0, stage_wave_remaining - delta)
-        if stage_wave_remaining <= 0.0:
-            stage_wave_active = false
-            # Ao terminar a onda, o fundo que não mudou volta ao lote estático.
-            _refresh_board()
-    if level_intro_remaining > 0.0:
-        level_intro_remaining = maxf(0.0, level_intro_remaining - delta)
-        var zoom_duration: float = LEVEL_INTRO_SECONDS - LEVEL_INTRO_HOLD_SECONDS
-        var progress: float = 0.0
-        if level_intro_remaining <= zoom_duration:
-            progress = 1.0 - level_intro_remaining / zoom_duration
-        var eased: float = progress * progress * (3.0 - 2.0 * progress)
-        var wide_intro: bool = get_viewport().get_visible_rect().size.x > get_viewport().get_visible_rect().size.y
-        camera.size = lerpf(level_intro_start_size, _campaign_camera_base_size(wide_intro) * camera_zoom_factor, eased)
-        if level_intro_remaining <= 0.0:
-            _sync_visible_board(true)
-    if not game_over and level_intro_remaining <= 0.0:
-        # Energia e um recurso de sobrevivencia, sem regeneracao passiva.
-        if energy <= 0:
-            _show_result(false, "Sua energia acabou!")
-        if not level_mode:
-            path_time = maxf(0.0, path_time - delta)
-            if path_time <= 0.0:
-                _show_result(false, "O tempo acabou!")
-        # O relogio da HUD so exibe segundos inteiros; evitar reatribuir
-        # todos os textos e disparar layout em todos os frames.
-        var hud_second: int = int(elapsed) if level_mode else maxi(0, int(ceil(path_time)))
-        if hud_second != last_hud_second:
-            last_hud_second = hud_second
-            _update_hud()
-    # A câmera segue suavemente o centro da palavra selecionada.
-    var desired_camera: Vector3 = camera_target + Vector3(camera_pan_offset.x, 0.0, camera_pan_offset.y)
-    var camera_follow_speed: float = 2.0 if game_over else 4.0
-    camera.position = camera.position.lerp(desired_camera, minf(1.0, delta * camera_follow_speed))
-    _sync_visible_board()
-    # Altura de cada bloco e persistente: nenhuma animacao e sobrescrita por outra.
-    var start_cell_lookup: Dictionary = {}
-    if not words.is_empty() and words[0]["state"] == "solved":
-        for start_cell in _cells(words[0]):
-            start_cell_lookup[start_cell] = true
-    for p in board:
-        var tile: MeshInstance3D = board[p]
-        var kind: String = tile_state.get(p, "base")
-        var goal: float = float(tile_target_heights.get(p, 0.0))
-        var is_highlighted: bool = kind in ["selected", "draft", "preview", "side_option", "branch_source", "anchor_focus", "focus"]
-        if is_highlighted:
-            var cell_distance: int = absi(p.x - wave_origin.x) + absi(p.y - wave_origin.y)
-            var wave_age: float = elapsed - wave_started_at - minf(0.55, float(cell_distance) * 0.055)
-            # Efeito sequencial: a onda parte da letra escolhida e alcanca os demais blocos.
-            if wave_age >= 0.0 and wave_age < 0.36:
-                goal += sin(wave_age / 0.36 * PI) * 0.035
-        var is_pulsing: bool = start_cell_lookup.has(p) or (level_mode and p == exit_cell)
-        if is_pulsing:
-            goal += sin(elapsed * 2.0 + float(p.x) * 0.22 + float(p.y) * 0.19) * 0.008
-        # Blocos estaticos nao precisam receber uma escrita de transformacao
-        # em todos os frames.
-        if is_pulsing or absf(tile.position.y - goal) > 0.0005:
-            tile.position.y = move_toward(tile.position.y, goal, delta * 3.6)
-    # Blocos antigos que nao pertencem ao novo tabuleiro descem para o abismo.
-    # Letras e elementos acompanham os blocos, sem deixar rastros visuais.
-    for i in range(stage_fall_tiles.size() - 1, -1, -1):
-        var falling_data: Dictionary = stage_fall_tiles[i]
-        var falling_node: MeshInstance3D = falling_data["node"]
-        if not is_instance_valid(falling_node):
-            stage_fall_tiles.remove_at(i)
-            continue
-        var fall_progress: float = clampf((elapsed - float(falling_data["start_at"])) / float(falling_data.get("duration", 1.05)), 0.0, 1.0)
-        var fall_eased: float = fall_progress * fall_progress * (3.0 - 2.0 * fall_progress)
-        falling_node.position.y = lerpf(float(falling_data["from_height"]), -3.2, fall_eased)
-        if fall_progress >= 1.0:
-            for child in falling_node.get_children():
-                if visual_nodes.has(child):
-                    visual_nodes.erase(child)
-            falling_node.queue_free()
-            stage_fall_tiles.remove_at(i)
-    # A onda transita diretamente da cor exibida para o destino final.
-    for i in range(stage_open_tiles.size() - 1, -1, -1):
-        var opening_data: Dictionary = stage_open_tiles[i]
-        var opening_tile: MeshInstance3D = opening_data["node"]
-        if not is_instance_valid(opening_tile):
-            stage_open_tiles.remove_at(i)
-            continue
-        var opening_cell: Vector2i = opening_data["cell"]
-        var opening_progress: float = clampf((elapsed - float(opening_data["start_at"])) / float(opening_data.get("duration", 1.05)), 0.0, 1.0)
-        var opening_eased: float = opening_progress * opening_progress * (3.0 - 2.0 * opening_progress)
-        var opening_top: Color = opening_data["from_top"].lerp(opening_data["target_top"], opening_eased)
-        var opening_skirt: Color = opening_data["from_skirt"].lerp(opening_data["target_skirt"], opening_eased)
-        (opening_data["top_material"] as StandardMaterial3D).albedo_color = opening_top
-        (opening_data["edge_material"] as StandardMaterial3D).albedo_color = opening_top.darkened(0.22)
-        (opening_data["skirt_material"] as StandardMaterial3D).albedo_color = opening_skirt
-        if pickups.has(opening_cell):
-            _set_pickup_icon_color(opening_cell, opening_skirt)
-        var wave_bump: float = sin(opening_eased * PI) * 0.12
-        opening_tile.position.y = lerpf(float(opening_data["from_height"]), float(opening_data["target_height"]), opening_eased) + wave_bump
-        if opening_progress >= 1.0:
-            # Ao terminar, volta aos materiais compartilhados do estado final
-            # e libera as copias temporarias usadas para a interpolacao.
-            var final_top: Color = opening_data["target_top"]
-            var final_skirt: Color = opening_data["target_skirt"]
-            opening_tile.set_surface_override_material(0, _material_cached("tile_top_" + final_top.to_html(), final_top))
-            opening_tile.set_surface_override_material(1, _material_cached("tile_edge_" + final_top.to_html(), final_top.darkened(0.22)))
-            (opening_tile.get_node("Skirt") as MeshInstance3D).material_override = _material_cached("skirt_" + final_skirt.to_html(), final_skirt)
-            stage_open_tiles.remove_at(i)
-    # Transicoes independentes dos blocos de direcao: a altura e as duas
-    # camadas de cor avancam juntas, sem deixar um bloco antigo no tabuleiro.
-    if not direction_transition_cells.is_empty():
-        var finished_direction_transitions: Array[Vector2i] = []
-        for cell in direction_transition_cells.keys():
-            var transition: Dictionary = direction_transition_cells[cell]
-            var progress: float = clampf((elapsed - float(transition["start_at"])) / float(transition["duration"]), 0.0, 1.0)
-            var eased: float = progress * progress * (3.0 - 2.0 * progress)
-            if board.has(cell):
-                var shown_top: Color = transition["from_color"].lerp(transition["to_color"], eased)
-                var shown_skirt: Color = transition["from_skirt"].lerp(transition["to_skirt"], eased)
-                var transition_tile: MeshInstance3D = board[cell]
-                if not transition.has("materials"):
-                    transition["materials"] = _make_tile_animation_materials(transition_tile, shown_top, shown_skirt)
-                    direction_transition_cells[cell] = transition
-                _apply_tile_animation_materials(transition["materials"], shown_top, shown_skirt)
-                if pickups.has(cell):
-                    _set_pickup_icon_color(cell, shown_skirt)
-                var from_height: float = float(transition["from_height"])
-                var to_height: float = float(transition["to_height"])
-                transition_tile.position.y = lerpf(from_height, to_height, eased)
-            if progress >= 1.0:
-                if board.has(cell):
-                    var final_transition_tile: MeshInstance3D = board[cell]
-                    var final_transition_top: Color = transition["to_color"]
-                    var final_transition_skirt: Color = transition["to_skirt"]
-                    final_transition_tile.set_surface_override_material(0, _material_cached("tile_top_" + final_transition_top.to_html(), final_transition_top))
-                    final_transition_tile.set_surface_override_material(1, _material_cached("tile_edge_" + final_transition_top.to_html(), final_transition_top.darkened(0.22)))
-                    (final_transition_tile.get_node("Skirt") as MeshInstance3D).material_override = _material_cached("skirt_" + final_transition_skirt.to_html(), final_transition_skirt)
-                finished_direction_transitions.append(cell)
-        for cell in finished_direction_transitions:
-            direction_transition_cells.erase(cell)
-    if is_instance_valid(enemy_node):
-        enemy_node.position.y = 0.7 + sin(elapsed * 3.0) * 0.10
-    if not flash_cells.is_empty():
-        var done: Array[Vector2i] = []
-        for cell in flash_cells.keys():
-            var flash_data: Dictionary = flash_cells[cell]
-            if not bool(flash_data.get("persistent", false)) and elapsed >= float(flash_data["until"]):
-                done.append(cell)
-                continue
-            if not board.has(cell) or not flash_data.has("base"):
-                continue
-            # Atualiza somente os materiais das teclas em flash; nao recria
-            # o tabuleiro nem os textos a cada frame.
-            # As duas camadas precisam ser atualizadas no mesmo frame e
-            # com a mesma intensidade; caso contrario a saia fica presa na
-            # cor inicial do flash ate a animacao terminar.
-            var shown_color: Color = _flash_display_color(flash_data)
-            var shown_skirt_color: Color = _flash_display_skirt_color(flash_data)
-            var tile: MeshInstance3D = board[cell]
-            if not flash_data.has("materials"):
-                flash_data["materials"] = _make_tile_animation_materials(tile, shown_color, shown_skirt_color)
-                flash_cells[cell] = flash_data
-            _apply_tile_animation_materials(flash_data["materials"], shown_color, shown_skirt_color)
-            if pickups.has(cell):
-                _set_pickup_icon_color(cell, shown_skirt_color)
-        if not done.is_empty():
-            for cell in done:
-                flash_cells.erase(cell)
-            _refresh_board()
-    # Atualiza a onda de selecao atraves do renderer do tabuleiro.
-    # Nao aplica materiais diretamente: _refresh_board mantem cores e animacao sincronizadas.
-    if not word_selection_wave.is_empty():
-        var wave_cells: Array[Vector2i] = []
-        var completed_wave: Array[Vector2i] = []
-        for cell in word_selection_wave.keys():
-            wave_cells.append(cell)
-            var wave_data: Dictionary = word_selection_wave[cell]
-            if elapsed >= float(wave_data["start_at"]) + float(wave_data["duration"]):
-                completed_wave.append(cell)
-        if not wave_cells.is_empty():
-            _refresh_board(wave_cells)
-        for cell in completed_wave:
-            word_selection_wave.erase(cell)
-        if not completed_wave.is_empty():
-            _refresh_board(completed_wave)
-    if not word_fade_cells.is_empty():
-        var faded: Array[Vector2i] = []
-        for cell in word_fade_cells.keys():
-            var fade_data: Dictionary = word_fade_cells[cell]
-            var start_at: float = float(fade_data["start_at"])
-            var duration: float = float(fade_data["duration"])
-            var progress: float = clampf((elapsed - start_at) / duration, 0.0, 1.0)
-            var eased: float = progress * progress * (3.0 - 2.0 * progress)
-            var fade_start_color: Color = fade_data.get("start_color", CURRENT_WORD)
-            var fade_start_skirt: Color = fade_data.get("start_skirt_color", CURRENT_WORD_SIDE)
-            var fade_color: Color = fade_start_color.lerp(SOLVED, eased)
-            var fade_skirt_color: Color = fade_start_skirt.lerp(SIDE_SOLVED, eased)
-            if board.has(cell):
-                var fade_tile: MeshInstance3D = board[cell]
-                if not fade_data.has("materials"):
-                    fade_data["materials"] = _make_tile_animation_materials(fade_tile, fade_color, fade_skirt_color)
-                    word_fade_cells[cell] = fade_data
-                _apply_tile_animation_materials(fade_data["materials"], fade_color, fade_skirt_color)
-                if pickups.has(cell):
-                    _set_pickup_icon_color(cell, fade_skirt_color)
-            if progress >= 1.0:
-                if board.has(cell):
-                    var final_fade_tile: MeshInstance3D = board[cell]
-                    final_fade_tile.set_surface_override_material(0, _material_cached("tile_top_" + SOLVED.to_html(), SOLVED))
-                    final_fade_tile.set_surface_override_material(1, _material_cached("tile_edge_" + SOLVED.to_html(), SOLVED.darkened(0.22)))
-                    (final_fade_tile.get_node("Skirt") as MeshInstance3D).material_override = _material_cached("skirt_" + SIDE_SOLVED.to_html(), SIDE_SOLVED)
-                faded.append(cell)
-        if not faded.is_empty():
-            for cell in faded:
-                word_fade_cells.erase(cell)
+	clock += delta
+	board.process_frame(delta)
+	if _overlay_open() and pause_panel.visible:
+		return
+	_update_hud_fade(delta)
+	if mode == Mode.MENU:
+		_menu_idle(delta)
+	elif not game_over and not transition_busy:
+		if level_intro_remaining > 0.0:
+			level_intro_remaining = maxf(0.0, level_intro_remaining - delta)
+			var zoom_duration: float = LEVEL_INTRO_SECONDS - LEVEL_INTRO_HOLD_SECONDS
+			var progress: float = 0.0
+			if level_intro_remaining <= zoom_duration:
+				progress = 1.0 - level_intro_remaining / zoom_duration
+			var eased: float = progress * progress * (3.0 - 2.0 * progress)
+			camera_size_override = lerpf(level_intro_start_size, _normal_camera_size(), eased)
+			if level_intro_remaining <= 0.0:
+				camera_size_override = -1.0
+		else:
+			elapsed += delta
+			stage_elapsed += delta
+			if energy <= 0:
+				_show_result(false, T("reason_energy"))
+			if mode == Mode.INFINITE:
+				path_time = maxf(0.0, path_time - delta)
+				if path_time <= 0.0:
+					_show_result(false, T("reason_time"))
+		var second: int = int(elapsed)
+		if second != int(elapsed - delta) or mode == Mode.INFINITE and int(ceil(path_time)) != int(ceil(path_time + delta)):
+			_update_hud()
+	if not countdown_labels.is_empty() and int(clock) != int(clock - delta):
+		_update_countdowns()
+	# Camera segue suavemente o alvo (palavra/letra em foco).
+	var desired: Vector3 = camera_target + Vector3(camera_pan_offset.x, 0.0, camera_pan_offset.y)
+	camera.position = camera.position.lerp(desired, minf(1.0, delta * (2.0 if game_over else 4.0)))
+	_apply_camera_zoom()
+	_sync_visible_board()
+	# Inimigos flutuam (cada um no seu ritmo) enquanto nao estao saltando.
+	for enemy in enemies:
+		if bool(enemy["busy"]):
+			continue
+		var node: Node3D = enemy["node"]
+		var speed: float = 6.0 if String(enemy["kind"]) == "zigzag" else 3.0
+		node.position.y = ENEMY_HOVER + sin(clock * speed + float(enemy["seed"])) * 0.10
+		if String(enemy["kind"]) == "zigzag":
+			(enemy["body"] as Node3D).rotation.y += delta * 2.5
 
-func _screen_to_cell(screen_pos: Vector2) -> Vector2i:
-    var origin := camera.project_ray_origin(screen_pos)
-    var direction := camera.project_ray_normal(screen_pos)
-    var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
-    if hit == null:
-        return Vector2i(-1000, -1000)
-    var point: Vector3 = hit
-    return Vector2i(roundi(point.x / GAP), roundi(point.z / ROW_GAP))
+func _update_hud_fade(delta: float) -> void:
+	if not is_instance_valid(hud_top):
+		return
+	if hud_gesture_fade:
+		hud_restore_delay = 0.45
+	elif hud_restore_delay > 0.0:
+		hud_restore_delay = maxf(0.0, hud_restore_delay - delta)
+	var target_alpha: float = HUD_GESTURE_ALPHA if hud_gesture_fade or hud_restore_delay > 0.0 else HUD_IDLE_ALPHA
+	hud_top.modulate.a = move_toward(hud_top.modulate.a, target_alpha, delta * 3.6)
+	hud_bottom.modulate.a = move_toward(hud_bottom.modulate.a, target_alpha, delta * 3.6)
 
-# Retorna o indice de TODAS as palavras resolvidas que passam por esta casa.
-# Uma casa de canto (onde duas palavras se cruzam) retorna as duas; isso
-# permite que arrastar o dedo/mouse continue reconhecendo a casa mesmo
-# quando ela pertence a uma palavra diferente da que estava ativa.
-func _solved_words_at_cell(cell: Vector2i) -> Array[int]:
-    var result: Array[int] = []
-    for i in range(words.size()):
-        if words[i].get("state", "") == "solved" and _cells(words[i]).has(cell):
-            result.append(i)
-    return result
-
-# Direcoes perpendiculares validas para ramificar a partir de uma casa-ancora.
-# Numa casa comum (uma unica palavra resolvida) sao os dois lados do eixo
-# dessa palavra. Num canto (a casa cruza duas palavras com eixos diferentes),
-# reune os lados de AMBAS — assim os dois cantos vazios ficam disponiveis,
-# em vez de travar no eixo de uma unica palavra "pai".
-func _branch_side_directions(anchor_cell: Vector2i) -> Array[Vector2i]:
-    var seen: Dictionary = {}
-    var word_indices: Array[int] = _solved_words_at_cell(anchor_cell)
-    if word_indices.is_empty() and preview_parent >= 0 and preview_parent < words.size():
-        word_indices = [preview_parent]
-    for word_index in word_indices:
-        var axis: Vector2i = Vector2i(words[word_index]["dir"])
-        var perp: Vector2i = Vector2i(0, 1) if axis.x != 0 else Vector2i(1, 0)
-        seen[perp] = true
-        seen[-perp] = true
-    var directions: Array[Vector2i] = []
-    for key in seen.keys():
-        directions.append(key)
-    return directions
-
-# Cria e anima imediatamente (emergindo do abismo) as casas vizinhas de uma
-# ancora que ainda nao existem no tabuleiro, nos dois lados possiveis de
-# ramificacao. Chamado assim que a ancora e selecionada, independente de
-# haver ou nao uma palavra candidata na direcao padrao — antes, quando a
-# direcao padrao nao tinha candidata, nenhuma casa nova era criada ate o
-# jogador trocar de lado manualmente, o que parecia um atraso no bloco novo.
-func _reveal_branch_corner_tiles(anchor_cell: Vector2i) -> void:
-    var created: Array[Vector2i] = []
-    for side in _branch_side_directions(anchor_cell):
-        var side_cell: Vector2i = anchor_cell + side
-        if not _inside_level(side_cell) and not board.has(side_cell):
-            _create_board_tile(side_cell)
-            created.append(side_cell)
-    if not created.is_empty():
-        _refresh_board(created)
-        _queue_stage_open_tiles(created, true)
-
-# Navegação espacial determinística. Não usa a lista de palavras candidatas.
-# O eixo e os índices são calculados pela posição real da casa, sem usar o
-# sentido em que a palavra foi escrita. Nunca altera a direção perpendicular.
-func _is_solved_cell(cell: Vector2i) -> bool:
-    return not _solved_words_at_cell(cell).is_empty()
-
-func _navigate_to_solved_cell(direction: Vector2i) -> bool:
-    if direction == Vector2i.ZERO or preview_parent < 0 or preview_parent >= words.size():
-        return false
-    if words[preview_parent]["state"] != "solved":
-        return false
-    var current_cells: Array[Vector2i] = _cells(words[preview_parent])
-    if preview_anchor < 0 or preview_anchor >= current_cells.size():
-        return false
-    var origin: Vector2i = current_cells[preview_anchor]
-    var target: Vector2i = origin + direction
-    if not _inside_level(target):
-        return false
-    # So anda para a casa IMEDIATAMENTE adjacente nessa direcao (um passo),
-    # e somente se ela pertencer a uma palavra ja resolvida — do mesmo jeito
-    # que tocar numa letra vizinha ja resolvida. Antes a busca varria
-    # QUALQUER palavra resolvida do tabuleiro nessa direcao e saltava para a
-    # de "melhor pontuacao", mesmo que estivesse longe e sem relacao com a
-    # letra atual — bastava existir alguma palavra na mesma orientacao em
-    # qualquer lugar do tabuleiro para a seta teleportar pra ela.
-    for word in words:
-        if word.get("state", "") != "solved":
-            continue
-        if _cells(word).has(target):
-            last_navigation_arrow = direction
-            _click_tile(target, direction)
-            return true
-    return false
-
-func _input(event: InputEvent) -> void:
-    if game_over or (is_instance_valid(menu_overlay) and menu_overlay.visible) or (is_instance_valid(pause_overlay) and pause_overlay.visible):
-        return
-    var key_event := event as InputEventKey
-    if key_event == null:
-        return
-    if not key_event.pressed or key_event.echo or key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
-        return
-    var arrow := Vector2i.ZERO
-    match key_event.keycode:
-        KEY_UP: arrow = Vector2i(0, -1)
-        KEY_DOWN: arrow = Vector2i(0, 1)
-        KEY_LEFT: arrow = Vector2i(-1, 0)
-        KEY_RIGHT: arrow = Vector2i(1, 0)
-    if arrow != Vector2i.ZERO:
-        _navigate_arrow_from_anywhere(arrow)
-        get_viewport().set_input_as_handled()
-        return
-    if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
-        if not entry.has_focus():
-            _submit()
-            get_viewport().set_input_as_handled()
-        return
-    if entry.has_focus():
-        # Teclado nativo no celular: o próprio LineEdit atualiza os quadrados.
-        return
-    if key_event.keycode == KEY_BACKSPACE:
-        _erase_character()
-        get_viewport().set_input_as_handled()
-        return
-    if key_event.unicode > 0:
-        var letter: String = String.chr(key_event.unicode).to_upper()
-        if letter.length() == 1 and "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÂÊÔÃÕÇ".contains(letter):
-            _type_character(letter)
-            get_viewport().set_input_as_handled()
-
-func _navigate_arrow(direction: Vector2i) -> void:
-    if _navigate_to_solved_cell(direction):
-        return
-    # Sem outra letra naquela direcao, a seta perpendicular ainda pode
-    # alternar o lado da palavra atual.
-    _apply_direction(direction)
-
-func _clamp_camera_pan() -> void:
-    var min_x: float = INF
-    var max_x: float = -INF
-    var min_y: float = INF
-    var max_y: float = -INF
-    for word in words:
-        if word["state"] != "solved":
-            continue
-        for cell in _cells(word):
-            min_x = minf(min_x, float(cell.x) * GAP)
-            max_x = maxf(max_x, float(cell.x) * GAP)
-            min_y = minf(min_y, float(cell.y) * ROW_GAP)
-            max_y = maxf(max_y, float(cell.y) * ROW_GAP)
-    if min_x == INF:
-        return
-    var margin: float = ROW_GAP * 1.5
-    camera_pan_offset.x = clampf(camera_pan_offset.x, min_x - margin - camera_target.x, max_x + margin - camera_target.x)
-    camera_pan_offset.y = clampf(camera_pan_offset.y, min_y - margin - (camera_target.z - CAMERA_BACK_OFFSET), max_y + margin - (camera_target.z - CAMERA_BACK_OFFSET))
-
-func _pan_camera(screen_delta: Vector2) -> void:
-    var viewport_height: float = maxf(1.0, get_viewport().get_visible_rect().size.y)
-    var scale_factor: float = camera.size / viewport_height
-    camera_pan_offset -= screen_delta * scale_factor
-    _clamp_camera_pan()
+## Menu vivo: ondas leves partem de letras aleatorias e o bloco inimigo
+## decorativo pula entre casas vazias.
+func _menu_idle(delta: float) -> void:
+	menu_idle_timer -= delta
+	if menu_idle_timer > 0.0 or transition_busy or _overlay_open():
+		return
+	menu_idle_timer = randf_range(2.6, 4.2)
+	var cells: Array = solved_index.keys()
+	if not cells.is_empty():
+		board.ripple_area(cells[randi() % cells.size()], 5, 0.05, 0.08)
+	for enemy in enemies:
+		if not bool(enemy["decor"]) or bool(enemy["busy"]):
+			continue
+		var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+		dirs.shuffle()
+		for d in dirs:
+			var next: Vector2i = Vector2i(enemy["cell"]) + d
+			if not occupied_cache.has(next) and absi(next.x) <= 6 and absi(next.y) <= 8:
+				enemy["cell"] = next
+				_animate_enemy_hops(enemy, [next], false)
+				break
 
 func _apply_camera_zoom() -> void:
-    var screen: Vector2 = get_viewport().get_visible_rect().size
-    var wide: bool = screen.x > screen.y
-    var normal_size: float = _campaign_camera_base_size(wide)
-    var vision_size: float = 23.0 if wide else 27.0
-    camera.size = (vision_size if map_vision_moves > 0 else normal_size) * camera_zoom_factor
-
-func _zoom_camera(zoom_in: bool) -> void:
-    _set_camera_zoom(camera_zoom_factor * (0.94 if zoom_in else 1.06))
-
-func _set_camera_zoom(factor: float) -> void:
-    camera_zoom_factor = clampf(factor, 0.85, 1.15)
-    _apply_camera_zoom()
-    # O zoom por gesto pode emitir muitos eventos por segundo. A sincronização
-    # decide pelo centro e pelos raios efetivamente necessários, sem forçar
-    # uma reconstrução completa a cada amostra do pinch.
-    _sync_visible_board()
-
-func _pinch_distance() -> float:
-    var ids: Array = active_touches.keys()
-    if ids.size() < 2:
-        return 0.0
-    return Vector2(active_touches[ids[0]]).distance_to(Vector2(active_touches[ids[1]]))
-
-func _unhandled_input(event: InputEvent) -> void:
-    if game_over or (is_instance_valid(menu_overlay) and menu_overlay.visible) or (is_instance_valid(pause_overlay) and pause_overlay.visible):
-        return
-    if event is InputEventMouseButton and event.pressed:
-        if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-            _zoom_camera(true)
-            return
-        if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-            _zoom_camera(false)
-            return
-    if event is InputEventMouseButton:
-        if event.button_index == MOUSE_BUTTON_LEFT:
-            if event.pressed:
-                _start_pointer(event.position)
-            else:
-                _stop_pointer()
-    elif event is InputEventMouseMotion and (pointer_down or panning_board):
-        _move_pointer(event.position)
-    elif event is InputEventScreenTouch:
-        if event.pressed:
-            active_touches[event.index] = event.position
-            if active_touches.size() >= 2:
-                suppress_touch_until_release = true
-                pointer_down = false
-                panning_board = false
-                pointer_dragged = true
-                pinch_last_distance = _pinch_distance()
-                hud_gesture_fade = true
-            elif not suppress_touch_until_release:
-                _start_pointer(event.position)
-        else:
-            active_touches.erase(event.index)
-            if active_touches.is_empty():
-                if not suppress_touch_until_release:
-                    _stop_pointer()
-                suppress_touch_until_release = false
-                pinch_last_distance = 0.0
-                pointer_down = false
-                panning_board = false
-                hud_gesture_fade = false
-            elif active_touches.size() == 1:
-                pinch_last_distance = 0.0
-    elif event is InputEventScreenDrag:
-        if active_touches.has(event.index):
-            active_touches[event.index] = event.position
-        if active_touches.size() >= 2:
-            var new_distance: float = _pinch_distance()
-            if pinch_last_distance > 1.0 and new_distance > 1.0:
-                _set_camera_zoom(camera_zoom_factor * pinch_last_distance / new_distance)
-            pinch_last_distance = new_distance
-        elif not suppress_touch_until_release and (pointer_down or panning_board):
-            _move_pointer(event.position)
-
-func _start_pointer(screen_pos: Vector2) -> void:
-    pointer_start = screen_pos
-    gesture_cursor = screen_pos
-    pointer_cell = _screen_to_cell(screen_pos)
-    # Gestos so comecam sobre uma letra resolvida e selecionavel.
-    # Arrastar sobre espaco vazio nao deve alterar a palavra.
-    pointer_down = false
-    pointer_dragged = false
-    panning_board = true
-    pan_last_screen = screen_pos
-    # Antes, so comecava um gesto de selecao em cima da palavra JA ativa
-    # (last_solved_word); tocar direto numa letra de qualquer outra palavra
-    # resolvida virava apenas um gesto de pan da camera e nao fazia nada.
-    # Agora qualquer letra resolvida pode iniciar o gesto, como ja acontece
-    # ao clicar/arrastar (_click_tile / _is_solved_cell).
-    if _is_solved_cell(pointer_cell):
-        pointer_down = true
-        panning_board = false
-    # As setas desenhadas continuam clicaveis fora das letras.
-    if not pointer_down and _try_tap_branch_arrow(screen_pos):
-        return
-
-func _stop_pointer() -> void:
-    panning_board = false
-    hud_gesture_fade = false
-    if pointer_down and not pointer_dragged:
-        if not _try_tap_branch_arrow(pointer_start):
-            _click_tile(pointer_cell)
-    pointer_down = false
-
-func _move_pointer(screen_pos: Vector2) -> void:
-    if panning_board:
-        if screen_pos.distance_to(pointer_start) >= 18.0:
-            hud_gesture_fade = true
-            _pan_camera(screen_pos - pan_last_screen)
-        pan_last_screen = screen_pos
-        return
-    if not pointer_down or game_over:
-        return
-    if screen_pos.distance_to(pointer_start) < 30.0 and not pointer_dragged:
-        return
-    if not pointer_dragged:
-        pointer_dragged = true
-        hud_gesture_fade = true
-        _click_tile(pointer_cell)
-        gesture_cursor = pointer_start
-
-    # Amostra o caminho do dedo e seleciona cada letra resolvida atravessada,
-    # mesmo quando ela pertence a outra palavra ou esta em outra linha/coluna.
-    var movement: Vector2 = screen_pos - gesture_cursor
-    var sample_count: int = maxi(1, ceili(movement.length() / 12.0))
-    for sample_index in range(1, sample_count + 1):
-        var sample_pos: Vector2 = gesture_cursor.lerp(screen_pos, float(sample_index) / float(sample_count))
-        var hovered_cell: Vector2i = _screen_to_cell(sample_pos)
-        if hovered_cell == pointer_cell:
-            continue
-        var previous_cell: Vector2i = pointer_cell
-        pointer_cell = hovered_cell
-        # Ao atravessar uma das casas laterais da ancora, troca a direcao
-        # durante o proprio arrasto, sem exigir um toque separado. Num canto,
-        # isto cobre os lados de ambas as palavras que cruzam a ancora.
-        if preview_parent >= 0 and preview_parent < words.size() and preview_anchor >= 0:
-            var parent_cells: Array[Vector2i] = _cells(words[preview_parent])
-            if preview_anchor < parent_cells.size():
-                var anchor_cell: Vector2i = parent_cells[preview_anchor]
-                var side_offset: Vector2i = hovered_cell - anchor_cell
-                if side_offset in _branch_side_directions(anchor_cell):
-                    _apply_direction(side_offset)
-                    continue
-        if _is_solved_cell(hovered_cell):
-            # Numa casa de canto (pertence a duas palavras), a direcao em que
-            # o dedo acabou de se mover decide qual das duas continua
-            # selecionada: a letra permanece destacada, mas a palavra ativa
-            # muda para a que segue o eixo do arrasto.
-            _click_tile(hovered_cell, hovered_cell - previous_cell)
-    gesture_cursor = screen_pos
-
-
-func _navigate_arrow_from_anywhere(direction: Vector2i) -> void:
-    if game_over:
-        return
-    if preview_parent < 0 or preview_parent >= words.size():
-        if last_solved_word < 0 or last_solved_word >= words.size():
-            return
-        var start_cells: Array[Vector2i] = _cells(words[last_solved_word])
-        if start_cells.is_empty():
-            return
-        _select_anchor(last_solved_word, 0)
-    _navigate_arrow(direction)
-
-# Numa casa de canto, a direcao clicada pode nao ser perpendicular a
-# palavra "pai" ATUALMENTE ativa, mas ser perpendicular a OUTRA palavra
-# resolvida que tambem passa pela mesma ancora. Troca o preview_parent/
-# preview_anchor para essa outra palavra antes de aplicar a direcao, em
-# vez de simplesmente rejeitar o clique (que e o que acontecia antes:
-# o jogo so considerava o eixo da palavra ja selecionada, mesmo quando
-# ela nao tinha nenhuma opcao viavel naquela direcao).
-func _switch_parent_for_direction(direction: Vector2i) -> bool:
-    if preview_parent < 0 or preview_parent >= words.size():
-        return false
-    var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
-    if preview_anchor < 0 or preview_anchor >= anchor_cells.size():
-        return false
-    var anchor_cell: Vector2i = anchor_cells[preview_anchor]
-    for word_index in _solved_words_at_cell(anchor_cell):
-        if word_index == preview_parent:
-            continue
-        var axis: Vector2i = Vector2i(words[word_index]["dir"])
-        if axis.x * direction.x + axis.y * direction.y != 0:
-            continue
-        var anchor_in_word: int = _cells(words[word_index]).find(anchor_cell)
-        if anchor_in_word >= 0:
-            _select_anchor(word_index, anchor_in_word)
-            return true
-    return false
-
-func _apply_direction(direction: Vector2i) -> void:
-    if preview_parent < 0 or preview_parent >= words.size() or direction == Vector2i.ZERO:
-        return
-    var parent_dir: Vector2i = words[preview_parent]["dir"]
-    if parent_dir.x * direction.x + parent_dir.y * direction.y != 0:
-        if not _switch_parent_for_direction(direction):
-            return
-        _apply_direction(direction)
-        return
-    if direction == preview_dir:
-        # Essa direcao ja estava selecionada: um segundo toque no mesmo
-        # lado avanca para a proxima palavra ja resolvida nessa linha, mesmo
-        # que nao esteja encostada (pode haver casas vazias no meio) — so
-        # nao pula para uma palavra fora dessa linha exata. Sem nenhuma
-        # palavra adiante, nao ha o que fazer (as candidatas ja estao
-        # mostradas).
-        var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, direction)
-        if next_cell != Vector2i(-9999, -9999):
-            last_navigation_arrow = direction
-            _click_tile(next_cell, direction)
-        return
-    # Descarta animacoes antigas antes de iniciar outra mudanca. O
-    # _refresh_board vai capturar as cores que estao realmente na tela
-    # e criar somente as transicoes correspondentes a nova direcao.
-    direction_transition_cells.clear()
-    # Guarda a trilha que esta saindo: ela apaga do ultimo bloco para o
-    # primeiro, enquanto a nova opcao lateral aparece de uma vez.
-    direction_transition_order.clear()
-    if not preview.is_empty():
-        var outgoing_cells: Array[Vector2i] = _cells(preview)
-        for i in range(outgoing_cells.size()):
-            direction_transition_order[outgoing_cells[i]] = outgoing_cells.size() - 1 - i
-    # Manter a mesma palavra e a mesma ordem no LineEdit.
-    # O array de casas muda de sentido, logo no tabuleiro ABELHA vira AHLEBA.
-    _save_preview_draft()
-    preview_dir = direction
-    wave_sequence += 1
-    wave_started_at = elapsed
-    preferred_branch_direction = direction
-    var key: String = _draft_key(preview_parent, preview_anchor)
-    drafts[key] = {"text": entry.text.to_upper(), "dir": direction}
-    # Toque explicito numa direcao ainda nao selecionada: se nao houver
-    # candidata, pode pular direto para a proxima palavra nessa linha.
-    _load_preview_choices(true)
+	if camera == null:
+		return
+	var size: float
+	if camera_size_override > 0.0:
+		size = camera_size_override
+	elif map_vision_moves > 0:
+		var view: Vector2 = get_viewport().get_visible_rect().size
+		size = 23.0 if view.x > view.y else 27.0
+	else:
+		size = _normal_camera_size()
+	if mode == Mode.MENU:
+		size = _menu_camera_size()
+	camera.size = size * (camera_zoom_factor if mode != Mode.MENU else 1.0)
 
 func _focus_cell(cell: Vector2i) -> void:
-    camera_pan_offset = Vector2.ZERO
-    camera_target = Vector3(float(cell.x) * GAP, 25.0, float(cell.y) * ROW_GAP + CAMERA_BACK_OFFSET)
+	camera_pan_offset = Vector2.ZERO
+	camera_target = _camera_for_cell(cell)
 
 func _focus_word(word: Dictionary) -> void:
-    var cells: Array[Vector2i] = _cells(word)
-    if cells.is_empty():
-        return
-    var midpoint: Vector2i = cells[cells.size() / 2]
-    _focus_cell(midpoint)
+	var cells: Array[Vector2i] = _cells(word)
+	if not cells.is_empty():
+		_focus_cell(cells[cells.size() / 2])
 
-func _sync_visible_board(force: bool = false) -> void:
-    # A area necessaria depende do centro, do zoom e da proporcao da tela.
-    # Eventos de zoom podem ser muito frequentes; primeiro verificamos se
-    # mudaram os limites inteiros da regiao, evitando reconstrucoes redundantes.
-    var view_size: Vector2 = get_viewport().get_visible_rect().size
-    var zoom_changed: bool = absf(camera.size - visible_camera_size) >= 0.15
-    var viewport_changed: bool = view_size != visible_viewport_size
-    var camera_moved: bool = camera.position.distance_squared_to(visible_camera_position) >= 0.1225
-    if not force and not camera_moved and not zoom_changed and not viewport_changed:
-        return
-    var center: Vector2i = _screen_to_cell(view_size * 0.5)
-    var aspect: float = view_size.x / maxf(1.0, view_size.y)
-    var pitch_factor: float = maxf(0.85, sin(deg_to_rad(absf(camera.rotation_degrees.x))))
-    var radius_x: int = maxi(VISIBLE_RADIUS_X, ceili(camera.size * aspect / (2.0 * GAP)) + 4)
-    var radius_y: int = maxi(VISIBLE_RADIUS_Y, ceili(camera.size / (2.0 * ROW_GAP * pitch_factor)) + 5)
-    var radius_changed: bool = radius_x != visible_radius_x or radius_y != visible_radius_y
-    # O zoom pode mudar sem alterar a quantidade de blocos necessária.
-    # Nesse caso basta atualizar o cache; não há motivo para tocar nos nós
-    # nem reconstruir as instâncias do fundo.
-    if not force and center == visible_origin and not radius_changed and not viewport_changed:
-        visible_camera_position = camera.position
-        visible_camera_size = camera.size
-        return
-    visible_origin = center
-    visible_camera_position = camera.position
-    visible_camera_size = camera.size
-    visible_viewport_size = view_size
-    visible_radius_x = radius_x
-    visible_radius_y = radius_y
-    var needed: Dictionary = {}
-    var created_cells: Array[Vector2i] = []
-    var created_outer_word_cells: Array[Vector2i] = []
-    # Tiles existem dentro da area jogavel e nas casas ocupadas por palavras.
-    # A previa ativa tambem reserva suas casas externas para a revelacao dourada.
-    var word_cells: Dictionary = {}
-    for word in words:
-        if word.get("state", "") in ["destroyed", "expired"]:
-            continue
-        for word_cell in _cells(word):
-            word_cells[word_cell] = true
-    if not preview.is_empty():
-        for preview_cell in _cells(preview):
-            word_cells[preview_cell] = true
-    # Reserva tambem o tile lateral de direcao, mesmo se estiver fora da
-    # area jogavel e do retangulo visivel calculado para a camera.
-    if preview_parent >= 0 and preview_parent < words.size() and preview_anchor >= 0:
-        var parent_cells: Array[Vector2i] = _cells(words[preview_parent])
-        if preview_anchor < parent_cells.size():
-            var parent_axis: Vector2i = Vector2i(words[preview_parent]["dir"])
-            var opposite: Vector2i = -preview_dir
-            if opposite == Vector2i.ZERO:
-                opposite = Vector2i(0, 1) if parent_axis.x != 0 else Vector2i(1, 0)
-            word_cells[parent_cells[preview_anchor] + opposite] = true
-    for y in range(center.y - radius_y, center.y + radius_y + 1):
-        for x in range(center.x - radius_x, center.x + radius_x + 1):
-            var cell: Vector2i = Vector2i(x, y)
-            if _inside_level(cell) or word_cells.has(cell):
-                needed[cell] = true
-    for p in board.keys():
-        if not needed.has(p):
-            var falling_tile: MeshInstance3D = board[p]
-            var is_outer_tile: bool = level_mode and not _inside_level(p)
-            var fall_distance: int = absi(p.x - wave_origin.x) + absi(p.y - wave_origin.y)
-            # Tiles externos que deixam a previa caem imediatamente, mantendo
-            # a aparencia atual. A onda de etapa conserva seu escalonamento.
-            if is_outer_tile or stage_wave_active:
-                for opening_index in range(stage_open_tiles.size() - 1, -1, -1):
-                    if stage_open_tiles[opening_index].get("cell", Vector2i(-999, -999)) == p:
-                        stage_open_tiles.remove_at(opening_index)
-                stage_fall_tiles.append({
-                    "node": falling_tile,
-                    "from_height": falling_tile.position.y,
-                    "start_at": elapsed + (minf(1.8, float(fall_distance) * 0.045) if stage_wave_active and not is_outer_tile else 0.0),
-                    "duration": 0.72 if is_outer_tile else 1.05,
-                    "cell": p
-                })
-                board.erase(p)
-                tile_target_heights.erase(p)
-                tile_visual_signatures.erase(p)
-                tile_state.erase(p)
-            else:
-                _remove_board_tile_for_static(p)
-    for p in needed.keys():
-        if board.has(p):
-            continue
-        _create_board_tile(p)
-        created_cells.append(p)
-        if not _inside_level(p):
-            created_outer_word_cells.append(p)
-    if not created_cells.is_empty():
-        _refresh_board(created_cells)
-        if stage_wave_active:
-            _queue_stage_open_tiles(created_cells)
-        elif not created_outer_word_cells.is_empty():
-            _queue_stage_open_tiles(created_outer_word_cells, true)
+func _screen_to_cell(screen_pos: Vector2) -> Vector2i:
+	var origin := camera.project_ray_origin(screen_pos)
+	var direction := camera.project_ray_normal(screen_pos)
+	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
+	if hit == null:
+		return Vector2i(-100000, -100000)
+	var point: Vector3 = hit
+	return Vector2i(roundi(point.x / GAP), roundi(point.z / ROW_GAP))
+
+func _input_blocked() -> bool:
+	return transition_busy or _overlay_open() or (game_over and mode != Mode.MENU)
+
+func _input(event: InputEvent) -> void:
+	var key_event := event as InputEventKey
+	if key_event == null or not key_event.pressed or key_event.echo:
+		return
+	if key_event.keycode == KEY_ESCAPE:
+		if tutorial_panel.visible:
+			_finish_tutorial()
+		elif stats_panel.visible:
+			_hide_overlays()
+		elif mode != Mode.MENU and not game_over:
+			_toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if tutorial_panel.visible:
+		if key_event.keycode == KEY_RIGHT or key_event.keycode == KEY_ENTER:
+			_change_tutorial(1)
+		elif key_event.keycode == KEY_LEFT:
+			_change_tutorial(-1)
+		get_viewport().set_input_as_handled()
+		return
+	if _input_blocked() or key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
+		return
+	var arrow := Vector2i.ZERO
+	match key_event.keycode:
+		KEY_UP: arrow = Vector2i(0, -1)
+		KEY_DOWN: arrow = Vector2i(0, 1)
+		KEY_LEFT: arrow = Vector2i(-1, 0)
+		KEY_RIGHT: arrow = Vector2i(1, 0)
+	if arrow != Vector2i.ZERO:
+		_navigate_arrow_from_anywhere(arrow)
+		get_viewport().set_input_as_handled()
+		return
+	if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
+		if not entry.has_focus():
+			_submit()
+			get_viewport().set_input_as_handled()
+		return
+	if entry.has_focus() or mode == Mode.MENU:
+		return
+	if key_event.keycode == KEY_BACKSPACE:
+		_erase_character()
+		get_viewport().set_input_as_handled()
+		return
+	if key_event.unicode > 0:
+		var letter: String = String.chr(key_event.unicode).to_upper()
+		if letter.length() == 1 and letter >= "A" and letter <= "Z":
+			_type_character(letter)
+			get_viewport().set_input_as_handled()
+
+func _navigate_arrow_from_anywhere(direction: Vector2i) -> void:
+	if preview_parent < 0 or preview_parent >= words.size():
+		if last_solved_word < 0 or last_solved_word >= words.size():
+			return
+		_select_anchor(last_solved_word, 0)
+	if _navigate_to_solved_cell(direction):
+		return
+	if mode == Mode.MENU:
+		_menu_jump(direction)
+		return
+	_apply_direction(direction)
+
+## So anda para a casa IMEDIATAMENTE vizinha, se ela pertencer a uma palavra
+## resolvida (igual a tocar numa letra vizinha).
+func _navigate_to_solved_cell(direction: Vector2i) -> bool:
+	if direction == Vector2i.ZERO or preview_parent < 0 or preview_parent >= words.size():
+		return false
+	if words[preview_parent]["state"] != "solved":
+		return false
+	var current_cells: Array[Vector2i] = _cells(words[preview_parent])
+	if preview_anchor < 0 or preview_anchor >= current_cells.size():
+		return false
+	var target: Vector2i = current_cells[preview_anchor] + direction
+	if not _inside_level(target) or not solved_index.has(target):
+		return false
+	last_navigation_arrow = direction
+	_click_tile(target, direction)
+	return true
+
+## No menu, a seta salta para a palavra mais proxima naquela direcao.
+func _menu_jump(direction: Vector2i) -> void:
+	var origin: Vector2i = _cells(words[preview_parent])[preview_anchor]
+	var best := Vector2i(999999, 999999)
+	var best_score: int = 1 << 30
+	for raw in solved_index.keys():
+		var cell: Vector2i = raw
+		var offset: Vector2i = cell - origin
+		var forward: int = offset.x * direction.x + offset.y * direction.y
+		if forward <= 0:
+			continue
+		var lateral: int = absi(offset.x * direction.y - offset.y * direction.x)
+		var score: int = forward + lateral * 2
+		var indices: Array = solved_index[cell]
+		if indices.has(preview_parent):
+			score += 100
+		if score < best_score:
+			best_score = score
+			best = cell
+	if best != Vector2i(999999, 999999):
+		_click_tile(best, direction)
+
+func _switch_parent_for_direction(direction: Vector2i) -> bool:
+	if preview_parent < 0 or preview_parent >= words.size():
+		return false
+	var anchor_cells: Array[Vector2i] = _cells(words[preview_parent])
+	if preview_anchor < 0 or preview_anchor >= anchor_cells.size():
+		return false
+	var anchor_cell: Vector2i = anchor_cells[preview_anchor]
+	for word_index in _solved_words_at_cell(anchor_cell):
+		if word_index == preview_parent:
+			continue
+		var axis: Vector2i = Vector2i(words[word_index]["dir"])
+		if axis.x * direction.x + axis.y * direction.y != 0:
+			continue
+		var anchor_in_word: int = _cells(words[word_index]).find(anchor_cell)
+		if anchor_in_word >= 0:
+			_select_anchor(word_index, anchor_in_word)
+			return true
+	return false
+
+## Troca o lado da nova palavra. Um segundo toque no lado ja escolhido avanca
+## para a proxima palavra resolvida naquela linha.
+func _apply_direction(direction: Vector2i) -> void:
+	if preview_parent < 0 or preview_parent >= words.size() or direction == Vector2i.ZERO or mode == Mode.MENU:
+		return
+	var parent_dir: Vector2i = words[preview_parent]["dir"]
+	if parent_dir.x * direction.x + parent_dir.y * direction.y != 0:
+		if not _switch_parent_for_direction(direction):
+			return
+		_apply_direction(direction)
+		return
+	if direction == preview_dir:
+		var next_cell: Vector2i = _find_next_solved_cell_in_line(preview_parent, preview_anchor, direction)
+		if next_cell != Vector2i(-9999, -9999):
+			last_navigation_arrow = direction
+			_click_tile(next_cell, direction)
+		return
+	# A trilha antiga apaga do ultimo bloco para o primeiro.
+	if not preview.is_empty():
+		var outgoing: Array[Vector2i] = _cells(preview)
+		for i in range(outgoing.size()):
+			pending_delays[outgoing[i]] = [float(outgoing.size() - 1 - i) * 0.035, 0.20]
+	_save_preview_draft()
+	preview_dir = direction
+	wave_started_at = clock
+	preferred_branch_direction = direction
+	drafts[_draft_key(preview_parent, preview_anchor)] = {"text": entry.text.to_upper(), "dir": direction}
+	_load_preview_choices(true)
+
+func _try_tap_branch_arrow(screen_pos: Vector2) -> bool:
+	if mode == Mode.MENU or preview_parent < 0 or preview_parent >= words.size() or preview_anchor < 0:
+		return false
+	var anchor: Vector2i = _cells(words[preview_parent])[preview_anchor]
+	for side in _branch_side_directions(anchor):
+		var world := Vector3((float(anchor.x) + float(side.x)) * GAP, 0.1, (float(anchor.y) + float(side.y)) * ROW_GAP)
+		if camera.unproject_position(world).distance_to(screen_pos) < 38.0:
+			_apply_direction(side)
+			return true
+	return false
+
+func _clamp_camera_pan() -> void:
+	var min_v := Vector2(INF, INF)
+	var max_v := Vector2(-INF, -INF)
+	for raw in occupied_cache.keys():
+		var cell: Vector2i = raw
+		min_v = min_v.min(Vector2(float(cell.x) * GAP, float(cell.y) * ROW_GAP))
+		max_v = max_v.max(Vector2(float(cell.x) * GAP, float(cell.y) * ROW_GAP))
+	if min_v.x == INF:
+		return
+	var margin: float = ROW_GAP * 3.0
+	var base := Vector2(camera_target.x, camera_target.z - CAMERA_BACK_OFFSET)
+	camera_pan_offset.x = clampf(camera_pan_offset.x, min_v.x - margin - base.x, max_v.x + margin - base.x)
+	camera_pan_offset.y = clampf(camera_pan_offset.y, min_v.y - margin - base.y, max_v.y + margin - base.y)
+
+func _pan_camera(screen_delta: Vector2) -> void:
+	var scale_factor: float = camera.size / maxf(1.0, get_viewport().get_visible_rect().size.y)
+	camera_pan_offset -= Vector2(screen_delta.x, screen_delta.y / sin(deg_to_rad(-CAMERA_PITCH))) * scale_factor
+	_clamp_camera_pan()
+
+func _set_camera_zoom(factor: float) -> void:
+	camera_zoom_factor = clampf(factor, 0.85, 1.25)
+	_apply_camera_zoom()
+
+func _pinch_distance() -> float:
+	var ids: Array = active_touches.keys()
+	if ids.size() < 2:
+		return 0.0
+	return Vector2(active_touches[ids[0]]).distance_to(Vector2(active_touches[ids[1]]))
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _input_blocked():
+		return
+	if event is InputEventMouseButton and event.pressed and mode != Mode.MENU:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_camera_zoom(camera_zoom_factor * 0.94)
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_camera_zoom(camera_zoom_factor * 1.06)
+			return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_start_pointer(event.position)
+			else:
+				_stop_pointer()
+	elif event is InputEventMouseMotion and (pointer_down or panning_board):
+		_move_pointer(event.position)
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			active_touches[event.index] = event.position
+			if active_touches.size() >= 2:
+				suppress_touch_until_release = true
+				pointer_down = false
+				panning_board = false
+				pointer_dragged = true
+				pinch_last_distance = _pinch_distance()
+				hud_gesture_fade = true
+			elif not suppress_touch_until_release:
+				_start_pointer(event.position)
+		else:
+			active_touches.erase(event.index)
+			if active_touches.is_empty():
+				if not suppress_touch_until_release:
+					_stop_pointer()
+				suppress_touch_until_release = false
+				pinch_last_distance = 0.0
+				pointer_down = false
+				panning_board = false
+				hud_gesture_fade = false
+			elif active_touches.size() == 1:
+				pinch_last_distance = 0.0
+	elif event is InputEventScreenDrag:
+		if active_touches.has(event.index):
+			active_touches[event.index] = event.position
+		if active_touches.size() >= 2:
+			var new_distance: float = _pinch_distance()
+			if pinch_last_distance > 1.0 and new_distance > 1.0 and mode != Mode.MENU:
+				_set_camera_zoom(camera_zoom_factor * pinch_last_distance / new_distance)
+			pinch_last_distance = new_distance
+		elif not suppress_touch_until_release and (pointer_down or panning_board):
+			_move_pointer(event.position)
+
+func _start_pointer(screen_pos: Vector2) -> void:
+	pointer_start = screen_pos
+	gesture_cursor = screen_pos
+	pointer_cell = _screen_to_cell(screen_pos)
+	pointer_down = false
+	pointer_dragged = false
+	panning_board = mode != Mode.MENU
+	pan_last_screen = screen_pos
+	if _is_solved_cell(pointer_cell):
+		pointer_down = true
+		panning_board = false
+		return
+	if _try_tap_branch_arrow(screen_pos):
+		panning_board = false
+
+func _stop_pointer() -> void:
+	panning_board = false
+	hud_gesture_fade = false
+	if pointer_down and not pointer_dragged:
+		if not _try_tap_branch_arrow(pointer_start):
+			_click_tile(pointer_cell)
+	pointer_down = false
+
+func _move_pointer(screen_pos: Vector2) -> void:
+	if panning_board:
+		if screen_pos.distance_to(pointer_start) >= 18.0:
+			hud_gesture_fade = true
+			_pan_camera(screen_pos - pan_last_screen)
+		pan_last_screen = screen_pos
+		return
+	if not pointer_down or game_over:
+		return
+	if screen_pos.distance_to(pointer_start) < 30.0 and not pointer_dragged:
+		return
+	if not pointer_dragged:
+		pointer_dragged = true
+		hud_gesture_fade = true
+		_click_tile(pointer_cell)
+		gesture_cursor = pointer_start
+	# Amostra o caminho do dedo e seleciona cada letra resolvida atravessada.
+	var movement: Vector2 = screen_pos - gesture_cursor
+	var sample_count: int = maxi(1, ceili(movement.length() / 12.0))
+	for sample_index in range(1, sample_count + 1):
+		var hovered: Vector2i = _screen_to_cell(gesture_cursor.lerp(screen_pos, float(sample_index) / float(sample_count)))
+		if hovered == pointer_cell:
+			continue
+		var previous_cell: Vector2i = pointer_cell
+		pointer_cell = hovered
+		if mode != Mode.MENU and preview_parent >= 0 and preview_parent < words.size() and preview_anchor >= 0:
+			var anchor_cell: Vector2i = _cells(words[preview_parent])[preview_anchor]
+			var side_offset: Vector2i = hovered - anchor_cell
+			if side_offset in _branch_side_directions(anchor_cell):
+				_apply_direction(side_offset)
+				continue
+		if _is_solved_cell(hovered):
+			_click_tile(hovered, hovered - previous_cell)
+	gesture_cursor = screen_pos

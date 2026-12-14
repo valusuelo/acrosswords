@@ -1,6 +1,17 @@
-# Across Words v0.17 — Web e Android
+# Across Words v1.0 — Web e Android
 
-Este projeto inclui a versão v0.17 do jogo, a exportação Android e uma ação para publicar a versão Web no GitHub Pages.
+Jogo de palavras cruzadas em Godot 4.7, em português e inglês, com modo
+Diário (5 etapas num tabuleiro circular que cresce, placar e resultado
+compartilhável) e modo Infinito (exploração com inimigos, dicas e
+palavra-alvo). Jogue em https://valusuelo.github.io/acrosswords/
+
+## Estrutura
+- `main.gd` — fluxo do jogo: menu-tabuleiro, modos, regras, inimigos, HUD.
+- `scripts/board_view.gd` — renderização de todos os blocos num único MultiMesh.
+- `scripts/stats_store.gd` — placar/estatísticas persistentes por idioma.
+- `scripts/i18n.gd` — textos e cartas do tutorial (pt/en).
+- `scripts/tutorial_scene.gd` — ilustrações animadas do tutorial.
+- `data/words.json` / `data/words_en.json` — bancos de palavras.
 
 ## Publicar
 1. Envie os arquivos à raiz do repositório, inclusive `.github/workflows/web-pages.yml`.

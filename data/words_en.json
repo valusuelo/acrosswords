@@ -1,0 +1,3149 @@
+{
+  "version": 1,
+  "words": [
+    {
+      "answer": "ACE",
+      "clue": "Highest card in many games",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ACT",
+      "clue": "Part of a play",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ADD",
+      "clue": "Combine numbers",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "AGE",
+      "clue": "How old you are",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "AIR",
+      "clue": "What we breathe",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "ANT",
+      "clue": "Tiny insect that lives in colonies",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "APE",
+      "clue": "Large primate without a tail",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ARM",
+      "clue": "Limb between shoulder and hand",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "ART",
+      "clue": "Painting, sculpture or music",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ASH",
+      "clue": "Grey dust left after a fire",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "AXE",
+      "clue": "Tool for chopping wood",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "APPLE",
+      "clue": "Red or green fruit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "ANGEL",
+      "clue": "Winged heavenly being",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "ANCHOR",
+      "clue": "Heavy hook that holds a ship",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "ARROW",
+      "clue": "Shot from a bow",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ATLAS",
+      "clue": "Book of maps",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "ATOM",
+      "clue": "Smallest unit of an element",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "AUNT",
+      "clue": "Your parent's sister",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "AUTUMN",
+      "clue": "Season when leaves fall",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "AVOCADO",
+      "clue": "Green fruit used in guacamole",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "ALARM",
+      "clue": "Clock that wakes you up",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ALBUM",
+      "clue": "Collection of songs or photos",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "ALIEN",
+      "clue": "Being from another planet",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "ALLEY",
+      "clue": "Narrow street between buildings",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "AMBER",
+      "clue": "Fossilized tree resin",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "ANKLE",
+      "clue": "Joint between leg and foot",
+      "category": "BODY",
+      "difficulty": 2
+    },
+    {
+      "answer": "ANSWER",
+      "clue": "Reply to a question",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ANTLER",
+      "clue": "Branched horn of a deer",
+      "category": "ANIMALS",
+      "difficulty": 3
+    },
+    {
+      "answer": "APRON",
+      "clue": "Worn to keep clothes clean while cooking",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "ARCTIC",
+      "clue": "Region around the North Pole",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "ARENA",
+      "clue": "Stadium for sports or shows",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "ASTEROID",
+      "clue": "Rocky body orbiting the Sun",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "AXIS",
+      "clue": "Line around which something rotates",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "BAG",
+      "clue": "Used to carry things",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BAT",
+      "clue": "Flying mammal or baseball club",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BED",
+      "clue": "Furniture for sleeping",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BEE",
+      "clue": "Insect that makes honey",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BOX",
+      "clue": "Container with flat sides",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BOY",
+      "clue": "Young male",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "BUS",
+      "clue": "Large vehicle for passengers",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BALL",
+      "clue": "Round toy for games",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BANANA",
+      "clue": "Long yellow fruit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "BEACH",
+      "clue": "Sandy shore by the sea",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "BEAR",
+      "clue": "Large furry animal that hibernates",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BELL",
+      "clue": "It rings when struck",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BIRD",
+      "clue": "Animal with feathers and wings",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BOAT",
+      "clue": "Small vessel on water",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BONE",
+      "clue": "Part of the skeleton",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "BOOK",
+      "clue": "Pages bound together to read",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BREAD",
+      "clue": "Baked food made from flour",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "BRICK",
+      "clue": "Block used to build walls",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BRIDGE",
+      "clue": "Structure crossing a river",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "BRAIN",
+      "clue": "Organ you think with",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "BUTTER",
+      "clue": "Yellow spread made from cream",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "BUTTON",
+      "clue": "Small disc that fastens clothes",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BADGE",
+      "clue": "Pin worn to show membership",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BAKER",
+      "clue": "Person who makes bread",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "BALLOON",
+      "clue": "Inflated rubber toy",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BAMBOO",
+      "clue": "Tall grass pandas eat",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "BARREL",
+      "clue": "Round wooden container",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BASKET",
+      "clue": "Woven container",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BEAVER",
+      "clue": "Rodent that builds dams",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BERRY",
+      "clue": "Small juicy fruit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "BLADE",
+      "clue": "Sharp edge of a knife",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BLANKET",
+      "clue": "Warm cover for a bed",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BLOOD",
+      "clue": "Red liquid in your veins",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "BOTTLE",
+      "clue": "Container for liquids",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "BRANCH",
+      "clue": "Arm of a tree",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "BREEZE",
+      "clue": "Gentle wind",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "BUCKET",
+      "clue": "Pail for carrying water",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "BUFFALO",
+      "clue": "Large wild ox",
+      "category": "ANIMALS",
+      "difficulty": 3
+    },
+    {
+      "answer": "BUTTERFLY",
+      "clue": "Insect with colorful wings",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "CAB",
+      "clue": "Taxi",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "CAP",
+      "clue": "Hat with a visor",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CAR",
+      "clue": "Vehicle with four wheels",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CAT",
+      "clue": "Pet that purrs",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "COW",
+      "clue": "Farm animal that gives milk",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CUP",
+      "clue": "Small drinking vessel",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CAKE",
+      "clue": "Sweet baked dessert",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "CAMEL",
+      "clue": "Desert animal with humps",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CANDLE",
+      "clue": "Wax stick with a wick",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CANDY",
+      "clue": "Sweet treat",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "CASTLE",
+      "clue": "Fortified home of a king",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "CAVE",
+      "clue": "Hollow in a mountain",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "CHAIR",
+      "clue": "Seat with a back",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CHEESE",
+      "clue": "Food made from milk curds",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "CHERRY",
+      "clue": "Small red fruit with a pit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "CLOCK",
+      "clue": "Shows the time",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CLOUD",
+      "clue": "White mass floating in the sky",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "COAT",
+      "clue": "Warm outer garment",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "COIN",
+      "clue": "Metal money",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CORN",
+      "clue": "Yellow grain on a cob",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "CRAB",
+      "clue": "Sea creature that walks sideways",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CROWN",
+      "clue": "Worn by a king",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "CABIN",
+      "clue": "Small wooden house",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "CACTUS",
+      "clue": "Spiky desert plant",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "CANAL",
+      "clue": "Man-made waterway",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "CANYON",
+      "clue": "Deep valley with steep sides",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "CARROT",
+      "clue": "Orange root vegetable",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "CEILING",
+      "clue": "Top surface of a room",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "CELL",
+      "clue": "Basic unit of life",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "CHALK",
+      "clue": "Used to write on a blackboard",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "CHESS",
+      "clue": "Game with kings and pawns",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "CIRCLE",
+      "clue": "Perfectly round shape",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "CLIFF",
+      "clue": "Steep rock face",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "COAST",
+      "clue": "Land along the sea",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "COMET",
+      "clue": "Icy body with a glowing tail",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "COPPER",
+      "clue": "Reddish metal used in wires",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "CORAL",
+      "clue": "Reef-building sea animal",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "COTTON",
+      "clue": "Soft fiber from a plant",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "COUSIN",
+      "clue": "Child of your aunt or uncle",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "CRATER",
+      "clue": "Hole made by a meteor",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "CRYSTAL",
+      "clue": "Clear mineral with flat faces",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "CURTAIN",
+      "clue": "Cloth hung at a window",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "DAD",
+      "clue": "Father",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "DAY",
+      "clue": "Twenty-four hours",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "DEW",
+      "clue": "Morning drops on grass",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "DOG",
+      "clue": "Loyal pet that barks",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DOT",
+      "clue": "Small round mark",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "DUCK",
+      "clue": "Bird that quacks",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DOOR",
+      "clue": "You open it to enter",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DRUM",
+      "clue": "Instrument you hit",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DESK",
+      "clue": "Table for working",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DICE",
+      "clue": "Cubes used in board games",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DIME",
+      "clue": "Ten-cent coin",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "DOLL",
+      "clue": "Toy shaped like a person",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DOVE",
+      "clue": "Bird of peace",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "DRAGON",
+      "clue": "Fire-breathing creature of legend",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "DREAM",
+      "clue": "What you see while sleeping",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "DRESS",
+      "clue": "One-piece garment",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "DESERT",
+      "clue": "Dry sandy region",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "DIAMOND",
+      "clue": "Hardest precious stone",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "DINNER",
+      "clue": "Evening meal",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "DOCTOR",
+      "clue": "Person who treats the sick",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "DOLPHIN",
+      "clue": "Smart sea mammal",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "DONKEY",
+      "clue": "Animal related to the horse",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "DRAWER",
+      "clue": "Sliding box in furniture",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "DUNE",
+      "clue": "Hill of sand",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "DUST",
+      "clue": "Fine dry powder",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "DELTA",
+      "clue": "River mouth with many branches",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "DENSITY",
+      "clue": "Mass per unit of volume",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "EAR",
+      "clue": "Organ of hearing",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "EGG",
+      "clue": "Laid by a hen",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "ELF",
+      "clue": "Small magical helper",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "EYE",
+      "clue": "Organ of sight",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "EEL",
+      "clue": "Snake-like fish",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "EAGLE",
+      "clue": "Large bird of prey",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "EARTH",
+      "clue": "Our planet",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "EDGE",
+      "clue": "Outside limit of something",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "ELBOW",
+      "clue": "Joint in the middle of the arm",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "EMPEROR",
+      "clue": "Ruler of an empire",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "ENGINE",
+      "clue": "Machine that makes a car move",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "ENERGY",
+      "clue": "Power to do work",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "EQUATOR",
+      "clue": "Line around the middle of Earth",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "ERASER",
+      "clue": "Removes pencil marks",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ESCAPE",
+      "clue": "Get away",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "EVENING",
+      "clue": "Late part of the day",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "EXIT",
+      "clue": "Way out",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ECHO",
+      "clue": "Sound bouncing back",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "ECLIPSE",
+      "clue": "When one sky body hides another",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "ELEMENT",
+      "clue": "Pure chemical substance",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "EMERALD",
+      "clue": "Green gemstone",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "ENVELOPE",
+      "clue": "Paper cover for a letter",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "EROSION",
+      "clue": "Slow wearing away of land",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "FAN",
+      "clue": "Spins to cool the air",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FIG",
+      "clue": "Sweet fruit with many seeds",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "FIN",
+      "clue": "Helps a fish swim",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FOX",
+      "clue": "Clever orange wild dog",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FUR",
+      "clue": "Hair of an animal",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FACE",
+      "clue": "Front of the head",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "FARM",
+      "clue": "Place where crops are grown",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "FEATHER",
+      "clue": "Covers a bird's body",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "FENCE",
+      "clue": "Barrier around a yard",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FIRE",
+      "clue": "Flames and heat",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "FISH",
+      "clue": "Animal that lives in water",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FLAG",
+      "clue": "Cloth symbol of a country",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FLOWER",
+      "clue": "Colorful part of a plant",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "FOG",
+      "clue": "Cloud near the ground",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "FOOT",
+      "clue": "End of the leg",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "FORK",
+      "clue": "Utensil with prongs",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FROG",
+      "clue": "Green jumping amphibian",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "FRUIT",
+      "clue": "Sweet part of a plant",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "FOREST",
+      "clue": "Large area of trees",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "FAIRY",
+      "clue": "Tiny magical being with wings",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "FALCON",
+      "clue": "Fast bird of prey",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "FERRY",
+      "clue": "Boat that carries people across water",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "FIELD",
+      "clue": "Open land",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "FINGER",
+      "clue": "Part of the hand",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "FJORD",
+      "clue": "Narrow sea inlet between cliffs",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "FLAME",
+      "clue": "Burning gas of a fire",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "FLUTE",
+      "clue": "Wind instrument",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "FOSSIL",
+      "clue": "Remains of ancient life in rock",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "FRICTION",
+      "clue": "Force that resists sliding",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "FROST",
+      "clue": "Thin ice on cold surfaces",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "FUNGUS",
+      "clue": "Mushroom or mold",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "GAP",
+      "clue": "Empty space between things",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "GAS",
+      "clue": "State of matter like air",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "GEM",
+      "clue": "Precious stone",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "GUM",
+      "clue": "Sweet you chew",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "GAME",
+      "clue": "Something you play",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "GARDEN",
+      "clue": "Place where flowers grow",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "GATE",
+      "clue": "Door in a fence",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "GHOST",
+      "clue": "Spirit said to haunt houses",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "GIFT",
+      "clue": "Present",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "GIRAFFE",
+      "clue": "Animal with a very long neck",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "GLASS",
+      "clue": "Clear material for windows",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "GLOVE",
+      "clue": "Worn on the hand",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "GOAT",
+      "clue": "Farm animal with horns",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "GOLD",
+      "clue": "Precious yellow metal",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "GRAPE",
+      "clue": "Fruit that grows in bunches",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "GRASS",
+      "clue": "Green plants on a lawn",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "GUITAR",
+      "clue": "Instrument with strings",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "GALAXY",
+      "clue": "Huge system of stars",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "GARLIC",
+      "clue": "Strong smelling bulb",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "GEYSER",
+      "clue": "Hot spring that shoots water",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "GLACIER",
+      "clue": "Slow river of ice",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "GLOBE",
+      "clue": "Round model of Earth",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "GORILLA",
+      "clue": "Largest ape",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "GRAVITY",
+      "clue": "Force that pulls things down",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "GROVE",
+      "clue": "Small group of trees",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "HAT",
+      "clue": "Worn on the head",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "HEN",
+      "clue": "Female chicken",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "HIP",
+      "clue": "Joint at the top of the leg",
+      "category": "BODY",
+      "difficulty": 2
+    },
+    {
+      "answer": "HUG",
+      "clue": "Embrace with your arms",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "HAIR",
+      "clue": "Grows on your head",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "HAND",
+      "clue": "End of the arm",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "HEART",
+      "clue": "Organ that pumps blood",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "HILL",
+      "clue": "Small mountain",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "HOME",
+      "clue": "Where you live",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "HONEY",
+      "clue": "Sweet food made by bees",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "HORSE",
+      "clue": "Animal you can ride",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "HOUSE",
+      "clue": "Building to live in",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "HAMMER",
+      "clue": "Tool for nails",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "HARBOR",
+      "clue": "Shelter for ships",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "HARP",
+      "clue": "Instrument with many strings",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "HAWK",
+      "clue": "Bird of prey",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "HELMET",
+      "clue": "Hard hat for protection",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "HERO",
+      "clue": "Brave person",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "HONEST",
+      "clue": "Telling the truth",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "HORIZON",
+      "clue": "Where sky meets land",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "HUMID",
+      "clue": "Damp and warm",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "HYDROGEN",
+      "clue": "Lightest element",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "ICE",
+      "clue": "Frozen water",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "INK",
+      "clue": "Liquid in a pen",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "IRON",
+      "clue": "Metal or tool for clothes",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "ISLAND",
+      "clue": "Land surrounded by water",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "IDEA",
+      "clue": "Thought or plan",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "IGLOO",
+      "clue": "House made of snow blocks",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "INSECT",
+      "clue": "Bug with six legs",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "INVENT",
+      "clue": "Create something new",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "IVORY",
+      "clue": "Material of elephant tusks",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "ITEM",
+      "clue": "Single thing on a list",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "JAR",
+      "clue": "Glass container with a lid",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "JAM",
+      "clue": "Fruit spread",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "JET",
+      "clue": "Fast airplane",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "JOB",
+      "clue": "Work you are paid for",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "JUICE",
+      "clue": "Drink made from fruit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "JUNGLE",
+      "clue": "Thick tropical forest",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "JACKET",
+      "clue": "Short coat",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "JELLY",
+      "clue": "Wobbly sweet dessert",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "JEWEL",
+      "clue": "Precious stone",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "JOKE",
+      "clue": "Something funny",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "JOURNEY",
+      "clue": "Long trip",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "JUDGE",
+      "clue": "Person who decides in court",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "JUPITER",
+      "clue": "Largest planet",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "KEY",
+      "clue": "Opens a lock",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "KID",
+      "clue": "Child",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "KING",
+      "clue": "Male ruler",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "KITE",
+      "clue": "Flies on a string in the wind",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "KNEE",
+      "clue": "Joint in the leg",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "KNIFE",
+      "clue": "Tool for cutting",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "KITTEN",
+      "clue": "Baby cat",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "KOALA",
+      "clue": "Australian animal that eats eucalyptus",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "KETTLE",
+      "clue": "Pot for boiling water",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "KERNEL",
+      "clue": "Seed of corn",
+      "category": "FOOD",
+      "difficulty": 3
+    },
+    {
+      "answer": "LAB",
+      "clue": "Room for experiments",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "LEG",
+      "clue": "Limb used for walking",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "LID",
+      "clue": "Cover of a box or pot",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "LIP",
+      "clue": "Edge of the mouth",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "LOG",
+      "clue": "Piece of a tree trunk",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "LAKE",
+      "clue": "Body of fresh water",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "LAMP",
+      "clue": "Gives light",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "LEAF",
+      "clue": "Green part of a tree",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "LEMON",
+      "clue": "Sour yellow fruit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "LION",
+      "clue": "King of the jungle",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "LETTER",
+      "clue": "Message sent by mail",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "LIGHT",
+      "clue": "Lets you see",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "LADDER",
+      "clue": "Steps for climbing",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "LAVA",
+      "clue": "Melted rock from a volcano",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "LEOPARD",
+      "clue": "Spotted big cat",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "LIBRARY",
+      "clue": "Place full of books",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "LIZARD",
+      "clue": "Small reptile",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "LOBSTER",
+      "clue": "Sea creature with big claws",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "LUNG",
+      "clue": "Organ for breathing",
+      "category": "BODY",
+      "difficulty": 2
+    },
+    {
+      "answer": "LAGOON",
+      "clue": "Shallow water near the sea",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "LATITUDE",
+      "clue": "Distance north or south of the equator",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "LENS",
+      "clue": "Curved glass that bends light",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "MAP",
+      "clue": "Drawing of a place",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "MOM",
+      "clue": "Mother",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "MUD",
+      "clue": "Wet soil",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "MUG",
+      "clue": "Large cup",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "MILK",
+      "clue": "White drink from cows",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "MOON",
+      "clue": "Shines at night",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "MOUSE",
+      "clue": "Small rodent",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "MOUTH",
+      "clue": "Opening for eating",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "MUSIC",
+      "clue": "Organized sound",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "MAGNET",
+      "clue": "Attracts iron",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "MANGO",
+      "clue": "Sweet tropical fruit",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "MARKET",
+      "clue": "Place to buy and sell",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "MASK",
+      "clue": "Covers the face",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "MEADOW",
+      "clue": "Grassy field",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "METAL",
+      "clue": "Iron, copper or gold",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "MIRROR",
+      "clue": "Shows your reflection",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "MONKEY",
+      "clue": "Playful primate",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "MOUNTAIN",
+      "clue": "Very high land",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "MUSCLE",
+      "clue": "Tissue that moves the body",
+      "category": "BODY",
+      "difficulty": 2
+    },
+    {
+      "answer": "MAGMA",
+      "clue": "Melted rock under the ground",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "MERCURY",
+      "clue": "Planet closest to the Sun",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "MOLECULE",
+      "clue": "Group of bonded atoms",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "NAP",
+      "clue": "Short sleep",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "NET",
+      "clue": "Mesh used to catch fish",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "NUT",
+      "clue": "Hard-shelled seed",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "NAIL",
+      "clue": "Metal pin you hammer",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "NAME",
+      "clue": "What you are called",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "NECK",
+      "clue": "Joins head and body",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "NEST",
+      "clue": "Home of a bird",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "NIGHT",
+      "clue": "When it is dark",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "NOSE",
+      "clue": "Organ for smelling",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "NOTE",
+      "clue": "Short written message",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "NURSE",
+      "clue": "Cares for patients",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "NEEDLE",
+      "clue": "Thin tool for sewing",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "NORTH",
+      "clue": "Direction of the pole star",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "NOODLE",
+      "clue": "Long thin pasta",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "NATURE",
+      "clue": "The natural world",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "NEIGHBOR",
+      "clue": "Person who lives next door",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "NEURON",
+      "clue": "Nerve cell",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "NICKEL",
+      "clue": "Silvery metal",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "OAK",
+      "clue": "Tree that grows acorns",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "OAR",
+      "clue": "Paddle for a boat",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "OIL",
+      "clue": "Slippery liquid",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "OWL",
+      "clue": "Night bird that hoots",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "OCEAN",
+      "clue": "Huge body of salt water",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "ONION",
+      "clue": "Vegetable that makes you cry",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "ORANGE",
+      "clue": "Citrus fruit and color",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "OTTER",
+      "clue": "Playful river animal",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "OVEN",
+      "clue": "Used for baking",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "OASIS",
+      "clue": "Green spot in a desert",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "OLIVE",
+      "clue": "Small fruit used for oil",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "ORBIT",
+      "clue": "Path around a planet",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "ORCHESTRA",
+      "clue": "Large group of musicians",
+      "category": "GENERAL",
+      "difficulty": 3
+    },
+    {
+      "answer": "OSTRICH",
+      "clue": "Largest bird",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "OXYGEN",
+      "clue": "Gas we need to live",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "PAN",
+      "clue": "Pot for frying",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PEN",
+      "clue": "Writes with ink",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PET",
+      "clue": "Animal kept at home",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PIG",
+      "clue": "Pink farm animal",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "POT",
+      "clue": "Container for cooking",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PARK",
+      "clue": "Green public area",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "PEAR",
+      "clue": "Fruit shaped like a bell",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "PIANO",
+      "clue": "Instrument with keys",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PILLOW",
+      "clue": "Soft rest for your head",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PIZZA",
+      "clue": "Italian dish with cheese",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "PLANE",
+      "clue": "Flies in the sky",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PLANET",
+      "clue": "Orbits a star",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "PLATE",
+      "clue": "Flat dish",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PONY",
+      "clue": "Small horse",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PAINT",
+      "clue": "Colored liquid for art",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PAPER",
+      "clue": "You write on it",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PARROT",
+      "clue": "Bird that can talk",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PEARL",
+      "clue": "Gem made inside an oyster",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "PENGUIN",
+      "clue": "Bird that cannot fly",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "PEPPER",
+      "clue": "Spice or vegetable",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "PIRATE",
+      "clue": "Sailor who robs ships",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "POCKET",
+      "clue": "Small pouch in clothes",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "POEM",
+      "clue": "Writing with rhythm",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "PRISM",
+      "clue": "Splits light into colors",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "PUMPKIN",
+      "clue": "Big orange squash",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "PUZZLE",
+      "clue": "Game of pieces",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "PYRAMID",
+      "clue": "Ancient Egyptian tomb",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "PLASMA",
+      "clue": "Fourth state of matter",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "PLATEAU",
+      "clue": "High flat land",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "POLLEN",
+      "clue": "Yellow powder of flowers",
+      "category": "NATURE",
+      "difficulty": 3
+    },
+    {
+      "answer": "PROTON",
+      "clue": "Positive particle in an atom",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "QUEEN",
+      "clue": "Female ruler",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "QUIET",
+      "clue": "Making little noise",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "QUILT",
+      "clue": "Padded bed cover",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "QUIZ",
+      "clue": "Short test",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "QUAIL",
+      "clue": "Small game bird",
+      "category": "ANIMALS",
+      "difficulty": 3
+    },
+    {
+      "answer": "QUARTZ",
+      "clue": "Common hard mineral",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "RAT",
+      "clue": "Rodent with a long tail",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RAY",
+      "clue": "Line of light",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "RED",
+      "clue": "Color of blood",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROD",
+      "clue": "Long thin stick",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "RUG",
+      "clue": "Small carpet",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RAIN",
+      "clue": "Water falling from clouds",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "RING",
+      "clue": "Jewel for the finger",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RIVER",
+      "clue": "Flowing body of water",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROAD",
+      "clue": "Way for cars",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROCK",
+      "clue": "Hard piece of stone",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROOF",
+      "clue": "Top of a house",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROSE",
+      "clue": "Flower with thorns",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "RABBIT",
+      "clue": "Animal with long ears",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RADIO",
+      "clue": "Plays broadcasts",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RAINBOW",
+      "clue": "Arc of colors in the sky",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROBOT",
+      "clue": "Machine that acts on its own",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ROCKET",
+      "clue": "Flies into space",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RULER",
+      "clue": "Measures length",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "RACCOON",
+      "clue": "Masked night animal",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "RADAR",
+      "clue": "Detects objects with radio waves",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "REEF",
+      "clue": "Ridge of coral",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "RHYME",
+      "clue": "Words with the same ending sound",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "RIDDLE",
+      "clue": "Puzzling question",
+      "category": "GENERAL",
+      "difficulty": 2
+    },
+    {
+      "answer": "ROOT",
+      "clue": "Part of a plant underground",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SEA",
+      "clue": "Large body of salt water",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "SKY",
+      "clue": "Above us, often blue",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SUN",
+      "clue": "Star of our solar system",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SAND",
+      "clue": "Grains on a beach",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SEED",
+      "clue": "Grows into a plant",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SHIP",
+      "clue": "Large boat",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SHOE",
+      "clue": "Worn on the foot",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SNOW",
+      "clue": "White frozen flakes",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SOAP",
+      "clue": "Used for washing",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SOCK",
+      "clue": "Worn inside a shoe",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SOUP",
+      "clue": "Hot liquid food",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "STAR",
+      "clue": "Shines at night",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "STONE",
+      "clue": "Small rock",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "SALT",
+      "clue": "White seasoning",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "SHARK",
+      "clue": "Big fish with sharp teeth",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SHEEP",
+      "clue": "Animal that gives wool",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SHELL",
+      "clue": "Hard covering of a snail",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SNAKE",
+      "clue": "Reptile without legs",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SPOON",
+      "clue": "Utensil for soup",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "STORM",
+      "clue": "Strong wind and rain",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "STREET",
+      "clue": "Road in a town",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "SUGAR",
+      "clue": "Makes things sweet",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "SADDLE",
+      "clue": "Seat on a horse",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "SALAD",
+      "clue": "Mix of fresh vegetables",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "SATURN",
+      "clue": "Planet with rings",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "SCARF",
+      "clue": "Worn around the neck",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SCIENCE",
+      "clue": "Study of the natural world",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "SHADOW",
+      "clue": "Dark shape made by blocking light",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "SILVER",
+      "clue": "Shiny grey precious metal",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "SKULL",
+      "clue": "Bones of the head",
+      "category": "BODY",
+      "difficulty": 2
+    },
+    {
+      "answer": "SPIDER",
+      "clue": "Has eight legs",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "SQUIRREL",
+      "clue": "Rodent with a bushy tail",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "STEAM",
+      "clue": "Water vapor",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "STOMACH",
+      "clue": "Organ that digests food",
+      "category": "BODY",
+      "difficulty": 2
+    },
+    {
+      "answer": "SUMMIT",
+      "clue": "Top of a mountain",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "SWAMP",
+      "clue": "Wet marshy land",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "SOLAR",
+      "clue": "Related to the Sun",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "SPECTRUM",
+      "clue": "Range of colors of light",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "STRAIT",
+      "clue": "Narrow passage of water",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "TOY",
+      "clue": "Plaything",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TEA",
+      "clue": "Hot drink made from leaves",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "TOE",
+      "clue": "Digit of the foot",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "TAIL",
+      "clue": "Wagging end of a dog",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TENT",
+      "clue": "Shelter for camping",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TIGER",
+      "clue": "Striped big cat",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TOOTH",
+      "clue": "Used for biting",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "TOWER",
+      "clue": "Tall narrow building",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "TRAIN",
+      "clue": "Runs on rails",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TREE",
+      "clue": "Tall plant with a trunk",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "TABLE",
+      "clue": "Furniture with legs and a top",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TEACHER",
+      "clue": "Person who teaches",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "TOMATO",
+      "clue": "Red fruit used in salads",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "TONGUE",
+      "clue": "Used for tasting",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "TURTLE",
+      "clue": "Reptile with a shell",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "TICKET",
+      "clue": "Pass to enter a show",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "TIDE",
+      "clue": "Rise and fall of the sea",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "TORNADO",
+      "clue": "Spinning windstorm",
+      "category": "NATURE",
+      "difficulty": 2
+    },
+    {
+      "answer": "TRUMPET",
+      "clue": "Brass instrument",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "TUNNEL",
+      "clue": "Passage under the ground",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "TUNDRA",
+      "clue": "Cold treeless plain",
+      "category": "GEOGRAPHY",
+      "difficulty": 3
+    },
+    {
+      "answer": "TITANIUM",
+      "clue": "Strong light metal",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "UMBRELLA",
+      "clue": "Keeps you dry in the rain",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "UNCLE",
+      "clue": "Your parent's brother",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "UNICORN",
+      "clue": "Horse with one horn",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "UNIVERSE",
+      "clue": "Everything that exists",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "URANUS",
+      "clue": "Seventh planet",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "VAN",
+      "clue": "Small truck",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "VASE",
+      "clue": "Holds flowers",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "VEST",
+      "clue": "Sleeveless garment",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "VIOLIN",
+      "clue": "Instrument played with a bow",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "VOICE",
+      "clue": "Sound you make when speaking",
+      "category": "BODY",
+      "difficulty": 1
+    },
+    {
+      "answer": "VOLCANO",
+      "clue": "Mountain that erupts",
+      "category": "GEOGRAPHY",
+      "difficulty": 1
+    },
+    {
+      "answer": "VALLEY",
+      "clue": "Low land between hills",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "VELVET",
+      "clue": "Soft fabric",
+      "category": "OBJECTS",
+      "difficulty": 3
+    },
+    {
+      "answer": "VENUS",
+      "clue": "Second planet from the Sun",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "VAPOR",
+      "clue": "Gas form of a liquid",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "VERTEX",
+      "clue": "Corner point of a shape",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "WEB",
+      "clue": "Spun by a spider",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WIG",
+      "clue": "Fake hair",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "WAVE",
+      "clue": "Moving ridge of water",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "WALL",
+      "clue": "Side of a room",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WATER",
+      "clue": "Liquid we drink",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "WHALE",
+      "clue": "Biggest sea mammal",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WHEEL",
+      "clue": "Round part of a car",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WIND",
+      "clue": "Moving air",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "WING",
+      "clue": "Used to fly",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WINTER",
+      "clue": "Coldest season",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "WOLF",
+      "clue": "Wild animal that howls",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WOOD",
+      "clue": "Material from trees",
+      "category": "NATURE",
+      "difficulty": 1
+    },
+    {
+      "answer": "WAGON",
+      "clue": "Cart with four wheels",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "WALNUT",
+      "clue": "Wrinkled nut",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "WALRUS",
+      "clue": "Sea mammal with tusks",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "WAND",
+      "clue": "Magic stick",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "WHEAT",
+      "clue": "Grain used for flour",
+      "category": "FOOD",
+      "difficulty": 2
+    },
+    {
+      "answer": "WHISTLE",
+      "clue": "Makes a high sound",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "WINDOW",
+      "clue": "Glass opening in a wall",
+      "category": "OBJECTS",
+      "difficulty": 1
+    },
+    {
+      "answer": "WIZARD",
+      "clue": "Man who does magic",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "WATT",
+      "clue": "Unit of power",
+      "category": "SCIENCE",
+      "difficulty": 3
+    },
+    {
+      "answer": "XRAY",
+      "clue": "Image of your bones",
+      "category": "SCIENCE",
+      "difficulty": 2
+    },
+    {
+      "answer": "YAK",
+      "clue": "Long-haired ox",
+      "category": "ANIMALS",
+      "difficulty": 2
+    },
+    {
+      "answer": "YARN",
+      "clue": "Thread for knitting",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "YEAR",
+      "clue": "Twelve months",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "YOGURT",
+      "clue": "Food made from milk",
+      "category": "FOOD",
+      "difficulty": 1
+    },
+    {
+      "answer": "YELLOW",
+      "clue": "Color of the Sun",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "YACHT",
+      "clue": "Luxury boat",
+      "category": "OBJECTS",
+      "difficulty": 3
+    },
+    {
+      "answer": "ZEBRA",
+      "clue": "Striped animal",
+      "category": "ANIMALS",
+      "difficulty": 1
+    },
+    {
+      "answer": "ZERO",
+      "clue": "Nothing",
+      "category": "SCIENCE",
+      "difficulty": 1
+    },
+    {
+      "answer": "ZOO",
+      "clue": "Place with animals",
+      "category": "GENERAL",
+      "difficulty": 1
+    },
+    {
+      "answer": "ZIPPER",
+      "clue": "Fastens a jacket",
+      "category": "OBJECTS",
+      "difficulty": 2
+    },
+    {
+      "answer": "ZONE",
+      "clue": "Area or region",
+      "category": "GEOGRAPHY",
+      "difficulty": 2
+    },
+    {
+      "answer": "ZENITH",
+      "clue": "Highest point in the sky",
+      "category": "SCIENCE",
+      "difficulty": 3
+    }
+  ]
+}
