@@ -919,6 +919,7 @@ func _plan_level() -> void:
 	var best_exit: Vector2i = start_cells.back()
 	var best_score: float = -1.0
 	var best_pins: Dictionary = {}
+	var best_route_words: Array = []
 	var steps: int = _stage_route_steps()
 	for attempt in range(28):
 		words.resize(base_count)
@@ -928,6 +929,7 @@ func _plan_level() -> void:
 		_rebuild_word_index()
 		var occupied: Dictionary = occupied_cache.duplicate()
 		var route: Array[Vector2i] = []
+		var route_words: Array = []
 		var parent_idx: int = start_index
 		var pins: Dictionary = {}
 		for depth in range(steps):
@@ -955,6 +957,7 @@ func _plan_level() -> void:
 			parent_idx = words.size() - 1
 			var sel_cells: Array[Vector2i] = _cells(selected)
 			var sel_answer: String = String(selected["answer"])
+			route_words.append(sel_cells)
 			for k in range(sel_cells.size()):
 				occupied[sel_cells[k]] = sel_answer[k]
 				if not route.has(sel_cells[k]):
@@ -968,6 +971,7 @@ func _plan_level() -> void:
 					best_score = score
 					best_exit = cell
 					best_route = route.duplicate()
+					best_route_words = route_words.duplicate()
 					best_pins = pins.duplicate()
 		if best_score >= radius * 0.8:
 			break
@@ -989,18 +993,51 @@ func _plan_level() -> void:
 			if d > far:
 				far = d
 				exit_cell = cell
-	# Coroas em casas alcancaveis da rota (nunca na saida nem na origem).
-	var candidates_cells: Array[Vector2i] = []
-	for cell in level_route:
-		if cell != exit_cell and not occupied_cache.has(cell) and _inside_level(cell):
-			candidates_cells.append(cell)
-	if candidates_cells.size() < 3:
-		for cell in _zone_cells(zone):
-			if cell != exit_cell and not occupied_cache.has(cell) and not candidates_cells.has(cell):
-				candidates_cells.append(cell)
-	_shuffle_with_rng(candidates_cells)
-	for i in range(mini(3, candidates_cells.size())):
-		pickups[candidates_cells[i]] = "crown"
+	_place_crowns(zone, start_cells, best_route_words)
+
+## Tres coroas por etapa, sempre visiveis e espalhadas: nunca na saida, nem
+## colada na palavra de origem, nem na primeira palavra da rota (que costuma
+## ser a sugestao inicial e as escondia debaixo da previa), e no maximo uma
+## por palavra da rota, para nao serem coletadas varias de uma vez.
+func _place_crowns(zone: Dictionary, start_cells: Array[Vector2i], route_words: Array) -> void:
+	var blocked: Dictionary = {}
+	for cell in start_cells:
+		for n in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			blocked[cell + n] = true
+	if route_words.size() >= 2:
+		for cell in route_words[0]:
+			blocked[cell] = true
+	var ok := func(cell: Vector2i) -> bool:
+		return cell != exit_cell and not occupied_cache.has(cell) and not pickups.has(cell) \
+			and not blocked.has(cell) and _inside_level(cell) and _zone_contains(zone, cell)
+	var placed: Array[Vector2i] = []
+	for i in range(1 if route_words.size() >= 2 else 0, route_words.size()):
+		if placed.size() >= 3:
+			break
+		var options: Array[Vector2i] = []
+		for cell in route_words[i]:
+			if ok.call(cell):
+				options.append(cell)
+		if not options.is_empty():
+			placed.append(options[rng.randi_range(0, options.size() - 1)])
+	# O resto em casas livres da zona, longe umas das outras.
+	var free_cells: Array[Vector2i] = []
+	for cell in _zone_cells(zone):
+		if ok.call(cell):
+			free_cells.append(cell)
+	_shuffle_with_rng(free_cells)
+	for min_gap in [3, 2, 1]:
+		for cell in free_cells:
+			if placed.size() >= 3:
+				break
+			var far_enough: bool = true
+			for other in placed:
+				if absi(cell.x - other.x) + absi(cell.y - other.y) < min_gap:
+					far_enough = false
+			if far_enough and not placed.has(cell):
+				placed.append(cell)
+	for cell in placed:
+		pickups[cell] = "crown"
 
 func _shuffle_with_rng(list: Array) -> void:
 	for i in range(list.size() - 1, 0, -1):
@@ -2271,7 +2308,8 @@ func _refresh_board() -> void:
 				board.set_letter(p, "", TILE_LETTER, fading_letters.has(p))
 			else:
 				board.set_letter(p, letter, Color("#34313a") if kind == "draft" else TILE_LETTER)
-		var icon: String = String(pickups.get(p, "")) if kind == "base" or kind == "side_option" else ""
+		# Itens continuam visiveis sob a previa de uma palavra (ate a letra ser digitada).
+		var icon: String = String(pickups.get(p, "")) if kind in ["base", "side_option", "preview", "focus"] and letter.is_empty() else ""
 		if level_mode and p == exit_cell:
 			icon = ""
 		if tile != null and tile.icon != icon:
@@ -2471,6 +2509,10 @@ func _best_restart_anchor(index: int) -> int:
 func _advance_diary_stage() -> void:
 	var carried: Dictionary = words[last_solved_word]
 	var carried_cells: Array[Vector2i] = _cells(carried)
+	# A palavra que tocou a saida piscou e ficou verde; agora o verde se desfaz
+	# e ela volta a cor normal de palavra resolvida.
+	for i in range(carried_cells.size()):
+		board.flash(carried_cells[i], SUCCESS, float(i) * 0.03, 0.9)
 	var center: Vector2i = carried_cells[carried_cells.size() / 2]
 	var previous_capacity: int = _energy_capacity()
 	level_number += 1
@@ -2687,12 +2729,20 @@ func _key_style(fill: Color, edge: Color) -> StyleBoxFlat:
 	style.border_color = edge
 	return style
 
+## Multiplicador de tamanho usado enquanto um painel grande (resultado, placar,
+## Diarios anteriores) e montado. Os tamanhos de fonte e blocos sao maiores de
+## verdade, em vez de esticar o painel com "scale", que deixava o texto borrado.
+var ui_mult: float = 1.0
+
+func _s(value: float) -> int:
+	return roundi(value * ui_mult)
+
 func _make_label(text_value: String, size: int = 23, color: Color = TEXT) -> Label:
 	var label := Label.new()
 	label.text = text_value
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", _s(size))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
@@ -2701,8 +2751,8 @@ func _make_button(text_value: String, callback: Callable, style: String = "key",
 	var button := Button.new()
 	button.text = text_value
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size.y = height
-	button.add_theme_font_size_override("font_size", 20)
+	button.custom_minimum_size.y = _s(height)
+	button.add_theme_font_size_override("font_size", _s(20))
 	var fill: Color = KEY
 	var edge: Color = Color("#667496")
 	var font_color: Color = TEXT
@@ -2726,7 +2776,7 @@ func _make_button(text_value: String, callback: Callable, style: String = "key",
 func _make_icon(path: String, icon_size: float, color: Color = TEXT) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = load(path) as Texture2D
-	icon.custom_minimum_size = Vector2(icon_size, icon_size)
+	icon.custom_minimum_size = Vector2(_s(icon_size), _s(icon_size))
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.modulate = color
@@ -3082,14 +3132,8 @@ func _layout_hud() -> void:
 		panel.custom_minimum_size.x = minf(screen.x - 24.0, 560.0)
 	# Resultado e placar: no computador ficam sempre grandes (escala propria,
 	# independente do tamanho da interface) e ocupam a largura em duas colunas.
-	var f: float = _big_panel_scale()
-	var big_width: float = minf(screen.x / f - 48.0, 1120.0) if wide else minf(screen.x - 24.0, 560.0)
-	for panel in [result_panel, stats_panel]:
-		panel.custom_minimum_size.x = big_width
-		var scroll: ScrollContainer = panel.get_child(0)
-		scroll.custom_minimum_size.x = big_width - 40.0
-		if panel.visible:
-			panel.scale = Vector2(f, f)
+	_set_big_panel_width(result_panel, true)
+	_set_big_panel_width(stats_panel, bool(stats_panel.get_meta("big", true)))
 	if mode == Mode.MENU and not transition_busy and not words.is_empty():
 		camera_target = _menu_camera_target()
 	_apply_camera_zoom()
@@ -3168,11 +3212,10 @@ func _show_panel(panel: PanelContainer) -> void:
 	panel.modulate.a = 0.0
 	panel.scale = Vector2(0.94, 0.94)
 	panel.pivot_offset = panel.size * 0.5
-	var target: float = _big_panel_scale() if panel == result_panel or panel == stats_panel else 1.0
-	panel.scale = Vector2(0.94, 0.94) * target
+	panel.scale = Vector2(0.94, 0.94)
 	var tw := panel.create_tween().set_parallel(true)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.18)
-	tw.tween_property(panel, "scale", Vector2(target, target), 0.22).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
 
 ## Fator da base virtual para cada tamanho de interface (OPCOES).
 ## "small" e o tamanho original; "large" deixa tudo ~43% maior.
@@ -3188,6 +3231,22 @@ func _ui_scale() -> float:
 ## da interface GRANDE, qualquer que seja a escolha.
 func _big_panel_scale() -> float:
 	return _ui_scale() / UI_SCALE_LARGE if _is_wide() else 1.0
+
+## Largura de resultado/placar: larga (duas colunas) no computador; o painel de
+## opcoes usa a largura normal, no tamanho de interface escolhido.
+func _set_big_panel_width(panel: PanelContainer, big: bool) -> void:
+	if not is_instance_valid(panel):
+		return
+	panel.set_meta("big", big)
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var f: float = _big_panel_scale()
+	var width: float = minf(screen.x - 24.0, 560.0)
+	if big and _is_wide():
+		width = minf(screen.x - 48.0 * f, 1120.0 * f)
+	panel.custom_minimum_size.x = width
+	var scroll: ScrollContainer = panel.get_child(0)
+	scroll.custom_minimum_size.x = width - 40.0
+	panel.reset_size()
 
 func _is_wide() -> bool:
 	var screen: Vector2 = get_viewport().get_visible_rect().size
@@ -3230,8 +3289,7 @@ func _fit_scroll(panel: PanelContainer) -> void:
 	scroll.scroll_vertical = 0
 	await get_tree().process_frame
 	var screen: Vector2 = get_viewport().get_visible_rect().size
-	var f: float = _big_panel_scale() if panel == result_panel or panel == stats_panel else 1.0
-	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y + 4.0, (screen.y - 70.0) / f)
+	scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y + 4.0, screen.y - 70.0)
 	panel.reset_size()
 
 # --- Pausa ---------------------------------------------------------------------
@@ -3268,8 +3326,8 @@ func _stat_tile(value: String, caption: String, color: Color = SOLVED) -> Contro
 	# Cada metrica e desenhada como um bloco do tabuleiro (topo + saia).
 	var panel := PanelContainer.new()
 	var style := _key_style(color, color.darkened(0.35))
-	style.content_margin_top = 6
-	style.content_margin_bottom = 8
+	style.content_margin_top = _s(6)
+	style.content_margin_bottom = _s(8)
 	panel.add_theme_stylebox_override("panel", style)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var col := VBoxContainer.new()
@@ -3284,8 +3342,8 @@ func _stat_tile(value: String, caption: String, color: Color = SOLVED) -> Contro
 func _stat_grid(items: Array, columns: int = 3) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = columns
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", _s(8))
+	grid.add_theme_constant_override("v_separation", _s(8))
 	for item in items:
 		grid.add_child(_stat_tile(String(item[0]), String(item[1]), item[2] if item.size() > 2 else SOLVED))
 	return grid
@@ -3302,7 +3360,7 @@ func _stage_strip(stage_list: Array) -> HBoxContainer:
 			color = Color("#67cf76") if bool(rec.get("completed", false)) else ERROR
 			crown_count = int(rec.get("crowns", 0))
 		var block := PanelContainer.new()
-		block.custom_minimum_size = Vector2(60, 66)
+		block.custom_minimum_size = Vector2(_s(60), _s(66))
 		block.add_theme_stylebox_override("panel", _key_style(color, color.darkened(0.4)))
 		var inner := VBoxContainer.new()
 		inner.add_theme_constant_override("separation", 2)
@@ -3330,12 +3388,12 @@ func _distribution(dist: Array, highlight: int) -> VBoxContainer:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		var caption := _make_label(("V" if lang == "pt" else "W") if i == dist.size() - 1 else str(i + 1), 16)
-		caption.custom_minimum_size.x = 24
+		caption.custom_minimum_size.x = _s(24)
 		row.add_child(caption)
 		var bar := PanelContainer.new()
 		var color: Color = CURRENT_WORD if i == highlight else Color("#4f5772")
 		bar.add_theme_stylebox_override("panel", _panel_style(color, color.darkened(0.3), 6, 1, 8))
-		bar.custom_minimum_size = Vector2(28.0 + 300.0 * float(dist[i]) / float(total), 26)
+		bar.custom_minimum_size = Vector2(_s(28.0 + 300.0 * float(dist[i]) / float(total)), _s(26))
 		var value := _make_label(str(int(dist[i])), 15, Color("#1d1c26") if i == highlight else TEXT)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bar.add_child(value)
@@ -3364,6 +3422,7 @@ func _update_countdowns() -> void:
 
 func _build_result_panel(data: Dictionary) -> void:
 	_clear_box(result_box)
+	ui_mult = _big_panel_scale()
 	var daily: bool = String(data.get("mode", "daily")) == "daily"
 	var victory: bool = bool(data.get("victory", false))
 	var title := _make_label(T("result_win") if victory else (T("result_over")), 40, GOLD if victory else RED)
@@ -3426,6 +3485,8 @@ func _build_result_panel(data: Dictionary) -> void:
 	result_box.add_child(buttons)
 	result_box.add_child(_make_button(T("back_menu"), func() -> void: _show_menu(), "key", 48))
 	_columnize(result_box, 2, split_at, 2)
+	ui_mult = 1.0
+	_set_big_panel_width(result_panel, true)
 	_set_hud_visible(false)
 	_show_panel(result_panel)
 	_fit_scroll(result_panel)
@@ -3434,6 +3495,7 @@ func _build_result_panel(data: Dictionary) -> void:
 func _show_daily_stats_panel(from_daily: bool) -> void:
 	_clear_box(stats_box)
 	countdown_labels.clear()
+	ui_mult = _big_panel_scale()
 	stats_box.add_child(_make_label(T("stats_title"), 34, CURRENT_WORD))
 	stats_box.add_child(_make_label(T("stats_lang_note"), 15, TEXT_DIM))
 	var d: Dictionary = stats.daily(lang)
@@ -3462,6 +3524,8 @@ func _show_daily_stats_panel(from_daily: bool) -> void:
 	stats_box.add_child(_make_button(T("archive_button"), func() -> void: _show_archive_panel(), "lilac", 50))
 	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
 	_columnize(stats_box, 2, split_at, stats_box.get_child_count() - footer_start + (1 if from_daily and today else 0))
+	ui_mult = 1.0
+	_set_big_panel_width(stats_panel, true)
 	_show_panel(stats_panel)
 	_fit_scroll(stats_panel)
 
@@ -3471,6 +3535,7 @@ func _show_daily_stats_panel(from_daily: bool) -> void:
 func _show_archive_panel() -> void:
 	_clear_box(stats_box)
 	countdown_labels.clear()
+	ui_mult = _big_panel_scale()
 	stats_box.add_child(_make_label(T("archive_title"), 30, CURRENT_WORD))
 	var note := _make_label(T("archive_note"), 15, TEXT_DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3487,6 +3552,8 @@ func _show_archive_panel() -> void:
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stats_box.add_child(legend)
 	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
+	ui_mult = 1.0
+	_set_big_panel_width(stats_panel, true)
 	_show_panel(stats_panel)
 	_fit_scroll(stats_panel)
 
@@ -3501,7 +3568,7 @@ func _archive_tile(number: int, is_today: bool) -> Button:
 		else:
 			status = T("archive_lost") % int(entry_data.get("stage", 1)); style = "lilac"
 	var button := _make_button("#%d\n%s" % [number, status], func() -> void: _open_archive_day(number), style, 64)
-	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_font_size_override("font_size", _s(17))
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return button
 
@@ -3542,6 +3609,7 @@ func _show_options_panel(animated: bool = true) -> void:
 		sizes.add_child(button)
 	stats_box.add_child(sizes)
 	stats_box.add_child(_make_button(T("back"), _hide_overlays, "key", 48))
+	_set_big_panel_width(stats_panel, false)
 	if animated:
 		_show_panel(stats_panel)
 	_fit_scroll(stats_panel)
