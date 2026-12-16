@@ -5,10 +5,9 @@
   #aw-loading .aw-panel { width:min(82vw,380px); text-align:center; }
   #aw-loading .aw-brand { font-size:clamp(32px,7vw,54px); font-weight:900; letter-spacing:.09em; line-height:1.05; }
   #aw-loading .aw-brand span { display:block; color:#b19bc7; }
-  #aw-loading .aw-subtitle { margin:16px 0 32px; font-size:14px; color:#bfc8e8; }
-  #aw-loading .aw-track { height:9px; overflow:hidden; border-radius:20px; background:#353c53; }
+  #aw-loading .aw-track { margin-top:30px; height:9px; overflow:hidden; border-radius:20px; background:#353c53; }
   #aw-loading .aw-bar { height:100%; width:0%; background:#b19bc7; border-radius:20px; transition:width .18s ease; }
-  #aw-loading .aw-caption { margin-top:14px; font-size:13px; color:#bfc8e8; }
+  #aw-loading .aw-caption { margin-top:14px; min-height:1.3em; font-size:13px; color:#bfc8e8; }
   #status-splash, #status-progress, #status-notice { display:none !important; }
   #aw-retry { display:none; margin:18px auto 0; padding:10px 20px; border:1px solid #b19bc7; border-radius:9px; background:#353c53; color:#f7f4ff; font:inherit; cursor:pointer; }
   #aw-loading.aw-error #aw-retry { display:block; }
@@ -16,10 +15,9 @@
 <div id="aw-loading" role="status" aria-live="polite">
   <div class="aw-panel">
     <div class="aw-brand">ACROSS<span>WORDS</span></div>
-    <div class="aw-subtitle">Explore palavras. Descubra caminhos.</div>
     <div class="aw-track"><div id="aw-progress" class="aw-bar"></div></div>
-    <div id="aw-caption" class="aw-caption">Carregando o jogo...</div>
-    <button id="aw-retry" type="button" onclick="location.reload()">Tentar novamente</button>
+    <div id="aw-caption" class="aw-caption"></div>
+    <button id="aw-retry" type="button" onclick="location.reload()">&#x21bb;</button>
   </div>
 </div>
 <script>
@@ -76,7 +74,8 @@
     const hasError = !!(error && error.textContent.trim() && getComputedStyle(error).display !== 'none');
     if (hasError) {
       failed = true;
-      caption.textContent = 'Não foi possível iniciar o jogo.';
+      // Sem texto fixo na tela: so o erro aparece, no idioma do navegador.
+      caption.textContent = /^pt/i.test(navigator.language || '') ? 'Não foi possível iniciar o jogo.' : 'The game could not start.';
       overlay.classList.add('aw-error');
       return;
     }
