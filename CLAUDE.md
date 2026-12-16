@@ -94,8 +94,12 @@ Claude-Session: <link da sessão atual>
 - Idioma inicial = navegador (`_detect_language()`). A palavra OPÇÕES/OPTIONS
   do menu abre `_show_options_panel()`: idioma (lista `LANGUAGES`) e tamanho
   da interface (`settings.ui_size` = small/medium/large; `_ui_scale()` encolhe
-  a base virtual 720x1280 em `_layout_hud`). Resultado e placar usam escala
-  própria no computador (`_big_panel_scale()`), sempre do tamanho GRANDE.
+  a base virtual 720x1280 em `_layout_hud`). Resultado, placar e Diários
+  anteriores ficam sempre do tamanho GRANDE no computador: são montados com
+  `ui_mult = _big_panel_scale()` (fontes/blocos maiores via `_s()`). Não usar
+  `Control.scale` para isso: o texto fica borrado.
+- Coroas: `_place_crowns()` (no máx. 1 por palavra da rota, nunca na 1ª palavra
+  da rota nem colada na origem). Itens aparecem também sob a prévia.
 - Diário salva e retoma o progresso (`resume_<lang>`, `_snapshot()`); não há
   botão de reiniciar. No computador resultado/placar viram 2 colunas (`_columnize`).
 - Câmera do menu: `_menu_frame()` enquadra as palavras entre o topo e o cartão
