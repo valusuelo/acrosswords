@@ -105,6 +105,10 @@ var coins: int = 0
 var crowns: int = 0
 var energy: int = ENERGY_MAX
 var combo: int = 0
+## Pontos por cruzamento, multiplicados pelo contador de cruzamentos seguidos.
+const CROSSING_POINTS: int = 50
+## Duracao do pulo de ataque do inimigo (preparo, salto, impacto, volta).
+const ENEMY_ATTACK_TIME: float = 1.32
 var hints_remaining: int = HINTS_PER_LEVEL
 var elapsed: float = 0.0
 var stage_elapsed: float = 0.0
@@ -1575,15 +1579,19 @@ func _submit() -> void:
 		if map_vision_moves == 0:
 			_apply_camera_zoom()
 	energy -= 1
-	# Cruzamentos: palavras resolvidas distintas que compartilham casas com a nova.
-	var crossed: Dictionary = {}
-	for cell in confirmed_cells:
-		for i in solved_index.get(cell, []):
+	# Cruzamentos: a primeira letra vem da palavra de origem e nao conta. Cada
+	# outra letra aproveitada de uma palavra ja resolvida e um cruzamento, e o
+	# contador (combo) sobe a cada um, mesmo trocando de palavra; so zera num erro.
+	var crossed_words: int = 0
+	for letter_index in range(1, confirmed_cells.size()):
+		for i in solved_index.get(confirmed_cells[letter_index], []):
 			if int(i) != last_solved_word:
-				crossed[int(i)] = true
-	var crossed_words: int = crossed.size()
-	combo += crossed_words
-	points += 100 + crossed_words * 75 + mini(combo, 20) * 10
+				crossed_words += 1
+				break
+	points += 100
+	for k in range(crossed_words):
+		combo += 1
+		points += CROSSING_POINTS * mini(combo, 20)
 	run_stats["words"] = int(run_stats["words"]) + 1
 	run_stats["crossings"] = int(run_stats["crossings"]) + crossed_words
 	run_stats["max_combo"] = maxi(int(run_stats["max_combo"]), combo)
@@ -1597,7 +1605,7 @@ func _submit() -> void:
 	drafts.clear()
 	_assign_entry("")
 	if crossed_words > 0:
-		_toast(T("toast_cross") % crossed_words)
+		_toast(T("toast_cross") % combo)
 	if is_target:
 		_complete_target_word(confirmed_cells)
 	if level_mode:
@@ -2031,9 +2039,12 @@ func _enemy_turn() -> void:
 			pending_destroy[c] = true
 		words[victim]["state"] = "destroyed"
 		if fatal:
+			# A palavra atual caiu: a derrota e registrada na hora (sem deixar um
+			# progresso salvo para refazer a jogada) e o resultado abre depois do pulo.
 			game_over = true
 			_clear_preview(false)
 			_rebuild_word_index()
+			_show_result(false, T("reason_enemy"), ENEMY_ATTACK_TIME + 0.2 * float(hops.size() - 1) + 0.8)
 		else:
 			points = maxi(0, points - 75)
 			run_stats["destroyed"] = int(run_stats["destroyed"]) + 1
@@ -2098,9 +2109,6 @@ func _animate_enemy_attack(enemy: Dictionary, hops: Array[Vector2i], victim_cell
 		var dummy: Dictionary = enemy
 		enemies.append(dummy)
 		_remove_enemy(dummy, true))
-	if fatal:
-		tw.tween_interval(0.8)
-		tw.tween_callback(func() -> void: _show_result(false, T("reason_enemy")))
 
 ## A palavra atingida fica vermelha, treme e se apaga letra por letra.
 func _play_word_destruction(cells: Array[Vector2i], impact: Vector2i) -> void:
@@ -2567,7 +2575,9 @@ func _daily_progress(victory: bool) -> Dictionary:
 		"energy": energy, "stages": stage_list, "number": StatsStore.number_for_day(daily_day), "day": daily_day, "lang": lang,
 	}
 
-func _show_result(victory: bool, reason: String) -> void:
+## delay: espera antes de afastar a camera e abrir o painel (ex.: animacao do
+## inimigo). O resultado e gravado imediatamente.
+func _show_result(victory: bool, reason: String, delay: float = 0.0) -> void:
 	if not result_data.is_empty():
 		return
 	game_over = true
@@ -2592,6 +2602,11 @@ func _show_result(victory: bool, reason: String) -> void:
 	data["mode"] = "daily" if mode == Mode.DAILY else "infinite"
 	result_data = data
 	_analytics_event("game_end", {"level": level_number, "score": int(data["score"]), "victory": victory, "words": int(data["words"]), "practice": practice})
+	# Timer da arvore (nao um tween do inimigo, que some antes de terminar).
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+		if result_data != data:
+			return
 	_show_trail_camera()
 	var timer := get_tree().create_timer(0.9)
 	timer.timeout.connect(func() -> void: _build_result_panel(data))
